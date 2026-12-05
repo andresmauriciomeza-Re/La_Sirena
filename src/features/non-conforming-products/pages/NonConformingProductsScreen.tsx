@@ -97,7 +97,9 @@ const emptyForm = (): Omit<NoConformidad, "id"> => ({
 });
 
 async function downloadXLSX(data: NoConformidad[]) {
-  const XLSX = await cargarParaDescarga(() => import("xlsx"));
+  const XLSX = await cargarParaDescarga(() =>
+    import("xlsx").then(({ utils, writeFileXLSX }) => ({ utils, writeFileXLSX })),
+  );
   const wb = XLSX.utils.book_new();
 
   // ── Sheet 1: Resumen general ──
@@ -174,7 +176,7 @@ async function downloadXLSX(data: NoConformidad[]) {
   // Fecha local, no UTC: `toISOString()` en Colombia (UTC-5) después de las 19:00
   // fechaba la merma con el día siguiente.
   const date = new Date().toLocaleDateString("en-CA");
-  XLSX.writeFile(wb, `no-conformidades-${date}.xlsx`);
+  XLSX.writeFileXLSX(wb, `no-conformidades-${date}.xlsx`);
   toast.success("Archivo Excel descargado");
 }
 
@@ -911,7 +913,7 @@ export function ProductosPerecederosScreen({ ventasSugeridas, insumos, productos
             </SeccionFormulario>
             <SeccionFormulario titulo="Foto">
               {viewItem.evidencia
-                ? <img src={viewItem.evidencia} alt="Foto del reporte" style={{ maxWidth: "100%", maxHeight: "26.25rem", borderRadius: "1rem", border: "2px solid var(--borde-suave)" }} />
+                ? <img src={viewItem.evidencia} alt="Foto del reporte" style={{ maxWidth: "100%", maxHeight: "16rem", borderRadius: "1rem", border: "2px solid var(--borde-suave)" }} />
                 : <p className="pn-seccion__ayuda" style={{ margin: 0 }}>Sin foto</p>}
             </SeccionFormulario>
           </div>

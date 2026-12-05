@@ -304,7 +304,7 @@ export function GestionClientesScreen({ canCreate = true, canEdit = true, puedeV
           <DatosDetalle datos={[
             { etiqueta: "Pedidos hechos", valor: <span className="tabular-nums" style={{ font: "600 var(--pn-texto-cifra) var(--font-titulo)" }}>{c.pedidos}</span> },
           ]} />
-          {puedeVerPedidos && <HistorialPedidos key={c.id} clienteId={c.id} onVerPedido={onVerPedido} />}
+          {puedeVerPedidos && <HistorialPedidos key={c.id} clienteId={c.id} onVerPedido={onVerPedido && (venta => { setDetailItem(null); onVerPedido(venta); })} />}
         </SeccionFormulario>
       </div>
     </VentanaDetalle>

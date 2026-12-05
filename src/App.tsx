@@ -1363,7 +1363,11 @@ function AppContent() {
         destino = "login";
       }
       setIdPendiente(id && destino === pedida ? { screen: destino, id } : null);
-      if (destino !== screen) navigate(destino, { restaurar: true });
+      if (destino === screen) return;
+      // Abrir o cerrar la ventana de una orden no mueve el scroll del listado.
+      const ventanaOrden = [screen, destino].every((s) => s === "orden-compra" || s === "orden-detalle");
+      if (ventanaOrden) setScreen(destino);
+      else navigate(destino, { restaurar: true });
     },
   });
 
@@ -2657,7 +2661,8 @@ function AppContent() {
                     />
                   )}
                   {/* «Ver detalle» es una ventana encima: el listado sigue montado. */}
-                  {(screen === "orden-compra" || screen === "orden-detalle") && (
+                  {(screen === "orden-compra" ||
+                    (screen === "orden-detalle" && puedeVerPantallaPanel("orden-compra"))) && (
                     <OrdenCompraScreen
                       {...getPerms("orden-compra")}
                       ordenes={ordenes}
@@ -2711,7 +2716,7 @@ function AppContent() {
                     />
                   )}
                   {/* Nueva Orden de Compra: PANTALLA COMPLETA dentro del panel
-                  (igual que Recepción y Ver detalle), sin modal y sin scroll
+                  (igual que Recepción), sin modal y sin scroll
                   de página. El listado queda desmontado mientras se crea. */}
                   {screen === "nueva-orden-compra" && (
                     <NuevaOrdenCompraPage
@@ -2791,16 +2796,19 @@ function AppContent() {
                     />
                   )}
                   {screen === "orden-detalle" && !idPendiente && ordenDetalle && (
-                    <OrdenDetallePage
-                      orden={ordenDetalle}
-                      gestiones={gestiones}
-                      onBack={() => {
-                        setOrdenDetalle(null);
-                        setScreen("orden-compra");
-                      }}
-                      onEditar={() => { }}
-                      onAbrirRecepcion={() => { }}
-                    />
+                    // Suspense propio: mientras carga no se oculta el listado.
+                    <Suspense fallback={null}>
+                      <OrdenDetallePage
+                        orden={ordenDetalle}
+                        gestiones={gestiones}
+                        onBack={() => {
+                          setOrdenDetalle(null);
+                          setScreen("orden-compra");
+                        }}
+                        onEditar={() => { }}
+                        onAbrirRecepcion={() => { }}
+                      />
+                    </Suspense>
                   )}
                   {screen === "gestion-compra" && (
                     <GestionCompraScreen
@@ -3182,7 +3190,7 @@ function AppContent() {
                       "recepcion-compra",
                       "gestion-compra",
                       "nueva-compra",
-                      // El detalle real se pinta arriba (screen === "orden-detalle");
+                      // El listado y su ventana se pintan arriba (screen === "orden-detalle");
                       // sin estar acá, GenericAdmin se sumaba debajo y repetía el
                       // placeholder "En desarrollo · Volver al inicio".
                       "orden-detalle",
@@ -3235,6 +3243,9 @@ function AppContent() {
       <Chatbot
         closeRef={cerrarChatbotRef}
         access={loggedInAccesos}
+        navigateTo={(destino) => {
+          if (isAdmin && ADMIN_SCREENS.includes(destino) && puedeVerPantallaPanel(destino)) navigate(destino);
+        }}
         isAuthorized={
           isAdmin &&
           isLoggedIn &&
