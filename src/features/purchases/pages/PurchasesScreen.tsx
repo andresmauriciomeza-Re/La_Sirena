@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Eye, ArrowLeft, Plus, CheckCircle2, Pencil, Trash2, Download, Package } from "lucide-react";
+import { Eye, Plus, CheckCircle2, Pencil, Trash2, Download, Package } from "lucide-react";
 import { toast } from "sonner";
 import { exportarMultiExcelEstilizado, exportarGestionComprasConInsumosExcel, type GestionCompraConInsumos } from "@/shared/utils/styledExcelExport";
 import type { CategoriaInsumo } from "@/features/supplies/utils/supplies";
@@ -13,13 +13,13 @@ import { Paginador } from "@/shared/components/Paginator";
 import { BotonDescargarExcel } from "@/shared/components/buttons/DownloadExcelButton";
 import { AvisoBanner } from "@/shared/components/panel/NoticeBanner";
 import { BotonAccion, BotonIcono } from "@/shared/components/buttons/ActionButton";
-import { BotonRuta } from "@/shared/components/buttons/BreadcrumbButton";
 import { BuscadorGrande } from "@/shared/components/panel/LargeSearch";
 import { DialogoConfirmacion } from "@/shared/components/panel/ConfirmDialog";
 import { EncabezadoPagina } from "@/shared/components/panel/PageHeader";
 import { EstadoPill } from "@/shared/components/panel/StatusPill";
 import { BarraFiltros, FiltrosChips } from "@/shared/components/panel/FilterChips";
 import { PaginadorGrande } from "@/shared/components/panel/LargePaginator";
+import { VentanaDetalle } from "@/shared/components/panel/DetailData";
 import { SeccionFormulario } from "@/shared/components/panel/FormSection";
 import { HojaListado, TarjetaFila, TextoRecortado } from "@/shared/components/panel/RowCard";
 import { VacioEstado, SinResultados, EsqueletoTarjetas } from "@/shared/components/panel/EmptyState";
@@ -351,7 +351,7 @@ export function GestionCompraScreen({
     g.ordenId ? `Llegó por la orden de compra #${numeroOrden(g.ordenId)}` : "Compra directa, sin orden";
   const estadoCompraConfirm = estadoConfirm ? gestiones.find((g) => g.id === estadoConfirm.id) ?? null : null;
 
-  /** Confirmación de anular (se pinta en el detalle). */
+  /** Confirmación de anular. */
   const dialogoAnular = estadoConfirm && (
     <DialogoConfirmacion
       abierto
@@ -374,49 +374,43 @@ export function GestionCompraScreen({
 
   // ── Detalle de una factura ──
   const det = detail ? gestiones.find((g) => g.id === detail.id) ?? detail : null;
-  if (det) {
-    const itemsDetalle: ItemFactura[] = (det.items ?? []).map(item => ({
-      rowId: item.rowId,
-      idInsumo: item.idInsumo,
-      nombre: item.nombre,
-      unidad: item.unidad,
-      cantidad: item.cantidad,
-      costoUnitario: item.costoUnitario,
-      precioUnitario: item.precioUnitario,
-      iva: item.iva,
-      modoIva: item.modoIva ?? "incluido",
-      baseSinIva: item.baseSinIva,
-      montoIva: item.montoIva,
-      tipoItem: item.tipoItem,
-      precioVenta: item.precioVenta,
-      factorPresentacion: item.factorPresentacion,
-      unidadBase: item.unidadBase,
-    }));
-    return (
-      <div className="pn-contenido pn-detalle">
-        <BotonRuta>
-          <BotonAccion icono={ArrowLeft} onClick={() => setDetail(null)}>Volver a la lista</BotonAccion>
-        </BotonRuta>
-        <div className="flex flex-wrap items-center gap-3 mb-1">
-          <h1 style={{ font: "600 var(--pn-texto-pagina)/1.15 var(--font-titulo)", letterSpacing: "-0.01em", margin: 0 }}>Factura {det.numeroFactura || "sin número"}</h1>
-          <EstadoPill tono={det.estado === "Recibido" ? "verde" : "rojo"}>{det.estado === "Recibido" ? "Recibida" : "Anulada"}</EstadoPill>
+  const itemsDetalle: ItemFactura[] = (det?.items ?? []).map(item => ({
+    rowId: item.rowId,
+    idInsumo: item.idInsumo,
+    nombre: item.nombre,
+    unidad: item.unidad,
+    cantidad: item.cantidad,
+    costoUnitario: item.costoUnitario,
+    precioUnitario: item.precioUnitario,
+    iva: item.iva,
+    modoIva: item.modoIva ?? "incluido",
+    baseSinIva: item.baseSinIva,
+    montoIva: item.montoIva,
+    tipoItem: item.tipoItem,
+    precioVenta: item.precioVenta,
+    factorPresentacion: item.factorPresentacion,
+    unidadBase: item.unidadBase,
+  }));
+  const ventana = det && (
+    <VentanaDetalle
+      onCerrar={() => setDetail(null)}
+      ancho={1000}
+      unaColumna
+      titulo={`Factura ${det.numeroFactura || "sin número"}`}
+      estado={<EstadoPill tono={det.estado === "Recibido" ? "verde" : "rojo"}>{det.estado === "Recibido" ? "Recibida" : "Anulada"}</EstadoPill>}
+      subtitulo={<>{det.proveedor || "Sin proveedor"} · {det.fechaFactura || "sin fecha"} · {origenDe(det).replace("Llegó por la orden de compra", "llegó por la orden").replace("Compra directa, sin orden", "compra directa, sin orden")}</>}
+      aviso={det.estado === "Anulado" ? (
+        <div className="pn-dialogo__caja pn-dialogo__caja--ambar">
+          <strong>Por qué se anuló:</strong>
+          {det.motivoAnulacion || "No se anotó el motivo"}
         </div>
-        <p className="pn-seccion__ayuda" style={{ marginBottom: "1.25rem" }}>
-          {det.proveedor || "Sin proveedor"} · {det.fechaFactura || "sin fecha"} · {origenDe(det).replace("Llegó por la orden de compra", "llegó por la orden").replace("Compra directa, sin orden", "compra directa, sin orden")}
-        </p>
-        {det.estado === "Anulado" && (
-          <div className="pn-dialogo__caja pn-dialogo__caja--ambar">
-            <strong>Por qué se anuló:</strong>
-            {det.motivoAnulacion || "No se anotó el motivo"}
-          </div>
-        )}
-        <SeccionFormulario titulo="Qué llegó">
-          <TablaItemsFactura items={itemsDetalle} soloLectura onEdit={() => {}} onRemove={() => {}} />
-        </SeccionFormulario>
-        {dialogoAnular}
-      </div>
-    );
-  }
+      ) : null}
+    >
+      <SeccionFormulario titulo="Qué llegó">
+        <TablaItemsFactura items={itemsDetalle} soloLectura onEdit={() => {}} onRemove={() => {}} />
+      </SeccionFormulario>
+    </VentanaDetalle>
+  );
 
   // ── Lista ──
   return (
@@ -513,6 +507,7 @@ export function GestionCompraScreen({
           ))
         )}
       </HojaListado>
+      {ventana}
       {dialogoAnular}
     </div>
   );

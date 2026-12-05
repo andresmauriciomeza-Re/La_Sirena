@@ -60,13 +60,14 @@ export function AdminTopBar({
     "gestion-productos": "Productos",
     "cat-producto": "Categoría Productos",
     "recepcion-compra": "Recibir la mercancía",
+    "orden-detalle": "Orden de Compra",
   };
   // Módulo al que pertenece la pantalla actual (para «Estás en: Módulo › Pantalla»).
   const pantallaNombre = labels[current] ?? String(current);
   const moduloNombre = (() => {
     if (current === homeScreen) return undefined;
     const clave: Screen =
-      current === "nueva-orden-compra" ? "orden-compra"
+      current === "nueva-orden-compra" || current === "orden-detalle" || current === "recepcion-compra" ? "orden-compra"
         : current === "nueva-compra" ? "gestion-compra"
           : current;
     const sec = NAV_SECTIONS.find((s) =>

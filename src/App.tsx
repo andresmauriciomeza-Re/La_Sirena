@@ -2421,7 +2421,8 @@ function AppContent() {
           )}
           <AnimatePresence mode="wait">
             <m.div
-              key={screen}
+              // El detalle de orden comparte clave con su listado para no remontarlo.
+              key={screen === "orden-detalle" ? "orden-compra" : screen}
               className="h-full"
               initial={primeraPantallaRef.current ? false : { opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
@@ -2655,7 +2656,8 @@ function AppContent() {
                       onInventarioCambiado={() => void recargarInventarioCpn()}
                     />
                   )}
-                  {screen === "orden-compra" && (
+                  {/* «Ver detalle» es una ventana encima: el listado sigue montado. */}
+                  {(screen === "orden-compra" || screen === "orden-detalle") && (
                     <OrdenCompraScreen
                       {...getPerms("orden-compra")}
                       ordenes={ordenes}
@@ -2701,6 +2703,8 @@ function AppContent() {
                       page={ordenCompraPage}
                       setPage={setOrdenCompraPage}
                       onVerDetalle={(orden) => {
+                        // Con «atrás» se cierra la ventana y el listado queda donde estaba.
+                        scrollPorPantalla.current["orden-compra"] = window.scrollY;
                         setOrdenDetalle(orden);
                         setScreen("orden-detalle");
                       }}

@@ -1,14 +1,11 @@
 import { type OrdenCompra, type GestionCompra, type OrdenItem, calcTotal, type EstadoOrden, fmtCOP, totalLineaOrden } from "@/features/purchase-orders/utils/purchase-orders";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useLayoutEffect } from "react";
 import { formatearFechaHora } from "@/shared/utils/time";
 import { type TonoPill, EstadoPill } from "@/shared/components/panel/StatusPill";
-import { BotonRuta } from "@/shared/components/buttons/BreadcrumbButton";
-import { BotonAccion } from "@/shared/components/buttons/ActionButton";
-import { ArrowLeft } from "lucide-react";
 import { SeccionFormulario } from "@/shared/components/panel/FormSection";
 import { etiquetaModoIvaSimple } from "@/features/purchases/services/vat";
 import { esEmpaque, etiquetaPresentacion } from "@/shared/utils/units";
-import { DatosDetalle, Historial } from "@/shared/components/panel/DetailData";
+import { DatosDetalle, Historial, VentanaDetalle } from "@/shared/components/panel/DetailData";
 
 export function OrdenDetallePageContenido({
   orden,
@@ -62,7 +59,7 @@ export function OrdenDetallePageContenido({
   const filasFactura = (items: OrdenItem[], noPedido: boolean) => (
     <div className="pn-permisos">
       {items.map(item => (
-        <div key={item.rowId} className="pn-permisos__fila" style={{ gridTemplateColumns: "minmax(0,2fr) minmax(0,2fr) auto auto" }}>
+        <div key={item.rowId} className="pn-permisos__fila pn-ventana__item">
           <strong>{item.nombre}</strong>
           <span>{item.cantidad} {item.unidad} · {fmtCOP(item.costoUnitario)}</span>
           {noPedido ? <EstadoPill tono="ambar">No se pidió</EstadoPill> : <span />}
@@ -72,33 +69,48 @@ export function OrdenDetallePageContenido({
     </div>
   );
 
-  return (
-    <div className="pn-contenido pn-detalle">
-      <BotonRuta>
-        <BotonAccion icono={ArrowLeft} onClick={onBack}>Volver a la lista</BotonAccion>
-      </BotonRuta>
+  // Alto máximo visible del cuerpo de la ventana (depende del encabezado y del
+  // aviso): lo usa panel.css para la columna fija de «Qué se pidió».
+  const listaRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const lista = listaRef.current;
+    const ventana = lista?.closest<HTMLElement>(".pn-ventana");
+    const cuerpo = lista?.closest<HTMLElement>(".pn-ventana__cuerpo");
+    if (!ventana || !cuerpo) return;
+    const medir = () => {
+      const { paddingTop, paddingBottom } = getComputedStyle(cuerpo);
+      const alto = parseFloat(getComputedStyle(ventana).maxHeight)
+        - (ventana.offsetHeight - cuerpo.offsetHeight) - parseFloat(paddingTop) - parseFloat(paddingBottom);
+      cuerpo.style.setProperty("--pn-alto-visible", `${Math.floor(alto)}px`);
+    };
+    medir();
+    const observador = new ResizeObserver(medir);
+    observador.observe(ventana);
+    window.addEventListener("resize", medir);
+    return () => { observador.disconnect(); window.removeEventListener("resize", medir); };
+  }, []);
 
-      <div className="flex flex-wrap items-center gap-3 mb-1">
-        <h1 style={{ font: "600 var(--pn-texto-pagina)/1.15 var(--font-titulo)", letterSpacing: "-0.01em", margin: 0 }}>Orden de compra #{numero}</h1>
-        <EstadoPill tono={tonoEstado[orden.estado]}>{orden.estado}</EstadoPill>
-      </div>
-      <p className="pn-seccion__ayuda" style={{ marginBottom: "1.25rem" }}>
-        {orden.proveedor} · {orden.fecha} · {orden.estado} el {fechaEstado}
-      </p>
-      {orden.estado === "Anulado" && orden.motivoAnulacion && (
+  return (
+    <VentanaDetalle
+      onCerrar={onBack}
+      titulo={`Orden de compra #${numero}`}
+      estado={<EstadoPill tono={tonoEstado[orden.estado]}>{orden.estado}</EstadoPill>}
+      subtitulo={<>{orden.proveedor} · {orden.fecha} · {orden.estado} el {fechaEstado}</>}
+      aviso={orden.estado === "Anulado" && orden.motivoAnulacion ? (
         <div className="pn-dialogo__caja pn-dialogo__caja--ambar">
           <strong>Por qué se anuló:</strong>
           {orden.motivoAnulacion}
         </div>
-      )}
-
-      <div className="grid gap-5">
+      ) : null}
+    >
+      <div className="pn-ventana__col">
+        <div className="pn-ventana__lista" ref={listaRef}>
         <SeccionFormulario titulo="Qué se pidió">
           <div className="pn-permisos">
             {orden.items.map(item => {
               const facturado = item.facturado ?? insumosFacturados.has(item.idInsumo);
               return (
-                <div key={item.rowId} className="pn-permisos__fila" style={{ gridTemplateColumns: "minmax(0,2fr) minmax(0,2fr) auto auto" }}>
+                <div key={item.rowId} className="pn-permisos__fila pn-ventana__item">
                   <div>
                     <strong>{item.nombre}</strong>
                     <div style={{ fontSize: "1rem", color: "var(--gris-texto)" }}>{etiquetaModoIvaSimple(item.modoIva ?? "incluido")}</div>
@@ -116,11 +128,14 @@ export function OrdenDetallePageContenido({
               );
             })}
           </div>
-          <p className="tabular-nums" style={{ font: "600 1.625rem var(--font-titulo)", margin: "1rem 0 0", textAlign: "right" }}>
+          <p className="tabular-nums" style={{ font: "600 1.5rem var(--font-titulo)", margin: "0.5rem 0 0", textAlign: "right" }}>
             Total con IVA: {fmtCOP(orden.total ?? calcTotal(orden.items))}
           </p>
         </SeccionFormulario>
+        </div>
+      </div>
 
+      <div className="pn-ventana__col">
         <SeccionFormulario titulo="Facturas">
           {facturas.length === 0 ? (
             <p className="pn-seccion__ayuda">Todavía no hay facturas de esta orden.</p>
@@ -184,6 +199,6 @@ export function OrdenDetallePageContenido({
           </SeccionFormulario>
         )}
       </div>
-    </div>
+    </VentanaDetalle>
   );
 }

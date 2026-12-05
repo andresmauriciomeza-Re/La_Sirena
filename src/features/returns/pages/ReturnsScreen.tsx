@@ -9,7 +9,7 @@ import { SearchInput } from "@/shared/components/SearchInput";
 import { BotonAccion, BotonIcono } from "@/shared/components/buttons/ActionButton";
 import { AvisoBanner } from "@/shared/components/panel/NoticeBanner";
 import { OpcionesBotones } from "@/shared/components/buttons/OptionButtons";
-import { DatosDetalle } from "@/shared/components/panel/DetailData";
+import { DatosDetalle, VentanaDetalle } from "@/shared/components/panel/DetailData";
 import { BuscadorGrande } from "@/shared/components/panel/LargeSearch";
 import { EncabezadoPagina } from "@/shared/components/panel/PageHeader";
 import { EstadoPill } from "@/shared/components/panel/StatusPill";
@@ -1619,21 +1619,17 @@ export function DevolucionesScreen({
 
       {/* Detalle de la devolución (solo lectura) */}
       {detalleDevolucion && devolucionDetalle && (
-        <Dialog.Root open onOpenChange={(a) => { if (!a) setDetalleDevolucion(null); }}>
-          <Dialog.Portal>
-            <Dialog.Overlay className="pn-dialogo-fondo" />
-            <Dialog.Content className="pn-modal pn-modal--medio" aria-describedby={undefined} style={{ width: "min(96vw, 51.25rem)", zIndex: 70 }} onInteractOutside={e => e.preventDefault()}>
-              <DevolverFoco />
-              <div className="pn-modal__cab">
-                <Dialog.Title className="pn-modal__titulo">Devolución del pedido #{devolucionDetalle.id}</Dialog.Title>
-                <EstadoPill tono={devolucionDetalle.devolucionResuelta ? "verde" : "ambar"}>
-                  {devolucionDetalle.devolucionResuelta ? "Resuelta" : "Sin resolver"}
-                </EstadoPill>
-              </div>
-              <p className="pn-seccion__ayuda" style={{ marginTop: "-0.5rem" }}>
-                {devolucionDetalle.usuario} · {devolucionDetalle.fecha}
-              </p>
-              <div className="grid gap-4">
+        <VentanaDetalle
+          onCerrar={() => setDetalleDevolucion(null)}
+          titulo={`Devolución del pedido #${devolucionDetalle.id}`}
+          estado={
+            <EstadoPill tono={devolucionDetalle.devolucionResuelta ? "verde" : "ambar"}>
+              {devolucionDetalle.devolucionResuelta ? "Resuelta" : "Sin resolver"}
+            </EstadoPill>
+          }
+          subtitulo={<>{devolucionDetalle.usuario} · {devolucionDetalle.fecha}</>}
+        >
+              <div className="pn-ventana__col">
                 <section className="pn-seccion">
                   <h2>Qué devolvió</h2>
                   <div className="pn-permisos" style={{ marginTop: "0.875rem" }}>
@@ -1642,7 +1638,7 @@ export function DevolucionesScreen({
                         const m = devolucionDetalle.devolucionMotivos?.[String(index)];
                         const porcion = item.tamaño === "Mediana" || item.tamaño === "Grande";
                         return (
-                          <div key={`${item.nombre}-${index}`} className="pn-permisos__fila" style={{ gridTemplateColumns: "minmax(0,2fr) minmax(0,2fr) auto" }}>
+                          <div key={`${item.nombre}-${index}`} className="pn-permisos__fila pn-ventana__item">
                             <strong>{item.nombre}</strong>
                             <span>
                               {porcion ? `${item.cantidad} porciones — ${item.tamaño} · ${fmtCOPDev(item.precio)} la porción` : `${item.cantidad} · ${fmtCOPDev(item.precio)} cada una`}
@@ -1660,7 +1656,9 @@ export function DevolucionesScreen({
                     Total del pedido: {fmtCOPDev(totalDetalleDevolucion)}
                   </p>
                 </section>
+              </div>
 
+              <div className="pn-ventana__col">
                 <section className="pn-seccion">
                   <h2>Cómo se resolvió</h2>
                   {!devolucionDetalle.devolucionResuelta ? (
@@ -1715,12 +1713,7 @@ export function DevolucionesScreen({
                   </section>
                 )}
               </div>
-              <div className="pn-dialogo__botones" style={{ marginTop: "1.125rem", justifyContent: "flex-start" }}>
-                <BotonAccion variante="oscuro" onClick={() => setDetalleDevolucion(null)}>Cerrar</BotonAccion>
-              </div>
-            </Dialog.Content>
-          </Dialog.Portal>
-        </Dialog.Root>
+        </VentanaDetalle>
       )}
     </div>
   );

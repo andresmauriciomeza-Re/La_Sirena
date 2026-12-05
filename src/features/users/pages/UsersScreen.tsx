@@ -1,11 +1,10 @@
 import { useState } from "react";
-import { ArrowLeft, Lock, Users } from "lucide-react";
+import { Lock, Users } from "lucide-react";
 import { toast } from "sonner";
 import { AvisoBanner } from "@/shared/components/panel/NoticeBanner";
 import { BotonAccion, BotonIcono } from "@/shared/components/buttons/ActionButton";
-import { BotonRuta } from "@/shared/components/buttons/BreadcrumbButton";
 import { BuscadorGrande } from "@/shared/components/panel/LargeSearch";
-import { DatosDetalle } from "@/shared/components/panel/DetailData";
+import { DatosDetalle, VentanaDetalle } from "@/shared/components/panel/DetailData";
 import { DialogoConfirmacion } from "@/shared/components/panel/ConfirmDialog";
 import { EncabezadoPagina } from "@/shared/components/panel/PageHeader";
 import { BarraFiltros, FiltrosChips } from "@/shared/components/panel/FilterChips";
@@ -123,47 +122,36 @@ export function GestionUsuariosScreen({
   );
 
   // ── Detalle de una persona ──
-  if (detail) {
-    const u = detail;
-    return (
-      <div className="pn-contenido pn-detalle">
-        <BotonRuta>
-          <BotonAccion icono={ArrowLeft} onClick={() => setDetail(null)}>Volver a la lista</BotonAccion>
-        </BotonRuta>
-
-        <div className="flex flex-wrap items-center gap-5 mb-6">
-          <Avatar u={u} tam={80} />
-          <div className="min-w-0">
-            <h1 style={{ font: "600 var(--pn-texto-pagina)/1.15 var(--font-titulo)", letterSpacing: "-0.01em", margin: 0, overflowWrap: "anywhere" }}>{u.nombre}</h1>
-            <div className="mt-2"><EstadoEntrada activo={u.estado} /></div>
-          </div>
-        </div>
-
-        <div className="grid gap-5">
-          <SeccionFormulario titulo="Sus datos">
-            <DatosDetalle datos={[
-              { etiqueta: "Documento", valor: documentoLegible(u.tipo_documento, String(u.id_usuario)) },
-              { etiqueta: "Correo", valor: u.correo || "—" },
-              { etiqueta: "Teléfono", valor: u.telefono || "—" },
-            ]} />
-            <p className="pn-campo__ayuda" style={{ fontSize: "1.0625rem", marginTop: "1rem" }}>
-              Los datos personales los cambia cada persona desde su perfil.
-            </p>
-          </SeccionFormulario>
-
-          <SeccionFormulario titulo="Qué es en la pizzería">
-            <RolesPills usuario={u} />
-            <p className="pn-seccion__ayuda" style={{ margin: "0.875rem 0 0.75rem" }}>
-              Los cargos de un empleado se cambian en Empleados
-            </p>
-            {onIrAEmpleados && <BotonAccion onClick={onIrAEmpleados}>Ir a Empleados</BotonAccion>}
-          </SeccionFormulario>
-
-        </div>
-
+  const ventana = detail && (
+    <VentanaDetalle
+      onCerrar={() => setDetail(null)}
+      icono={<Avatar u={detail} tam={64} />}
+      titulo={detail.nombre}
+      estado={<EstadoEntrada activo={detail.estado} />}
+    >
+      <div className="pn-ventana__col">
+        <SeccionFormulario titulo="Sus datos">
+          <DatosDetalle datos={[
+            { etiqueta: "Documento", valor: documentoLegible(detail.tipo_documento, String(detail.id_usuario)) },
+            { etiqueta: "Correo", valor: detail.correo || "—" },
+            { etiqueta: "Teléfono", valor: detail.telefono || "—" },
+          ]} />
+          <p className="pn-campo__ayuda" style={{ fontSize: "1.0625rem", marginTop: "1rem" }}>
+            Los datos personales los cambia cada persona desde su perfil.
+          </p>
+        </SeccionFormulario>
       </div>
-    );
-  }
+      <div className="pn-ventana__col">
+        <SeccionFormulario titulo="Qué es en la pizzería">
+          <RolesPills usuario={detail} />
+          <p className="pn-seccion__ayuda" style={{ margin: "0.875rem 0 0.75rem" }}>
+            Los cargos de un empleado se cambian en Empleados
+          </p>
+          {onIrAEmpleados && <BotonAccion onClick={() => { setDetail(null); onIrAEmpleados(); }}>Ir a Empleados</BotonAccion>}
+        </SeccionFormulario>
+      </div>
+    </VentanaDetalle>
+  );
 
   // ── Lista ──
   return (
@@ -248,6 +236,7 @@ export function GestionUsuariosScreen({
         )}
       </HojaListado>
 
+      {ventana}
       {dialogos}
       <DialogoConfirmacion
         variante="bloqueo"

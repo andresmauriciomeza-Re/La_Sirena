@@ -32,6 +32,7 @@ import { DialogoConfirmacion } from "@/shared/components/panel/ConfirmDialog";
 import { EncabezadoPagina } from "@/shared/components/panel/PageHeader";
 import { EstadoPill, type TonoPill } from "@/shared/components/panel/StatusPill";
 import { PaginadorGrande } from "@/shared/components/panel/LargePaginator";
+import { VentanaDetalle } from "@/shared/components/panel/DetailData";
 import { SeccionFormulario } from "@/shared/components/panel/FormSection";
 import { HojaListado, TarjetaFila } from "@/shared/components/panel/RowCard";
 import { VacioEstado, SinResultados, EsqueletoTarjetas } from "@/shared/components/panel/EmptyState";
@@ -515,49 +516,46 @@ export function SuppliersScreen({
   }
 
   // ── Detalle de un proveedor ──
-  if (detailItem) {
-    const s = detailItem;
-    const apagado = s.estado === "inactivo";
-    const pedidos = ordenes
-      .filter(o => o.proveedor === s.nombre)
+  const pedidos = detailItem
+    ? ordenes
+      .filter(o => o.proveedor === detailItem.nombre)
       .sort((a, b) => b.fecha.localeCompare(a.fecha))
-      .slice(0, 5);
-    return (
-      <div className="pn-contenido">
-        <div className="pn-recuadro-marco">
-          <div className="mb-3">
-            <BotonAccion icono={ArrowLeft} onClick={() => setDetailItem(null)}>Volver a la lista</BotonAccion>
-          </div>
-          <div className="pn-recuadro">
-
-            <div className="flex flex-wrap items-center gap-3 mb-6">
-              <h1 style={{ font: "600 var(--pn-texto-pagina)/1.15 var(--font-titulo)", letterSpacing: "-0.01em", margin: 0, overflowWrap: "anywhere" }}>{s.nombre}</h1>
-              <EstadoPill tono={apagado ? "gris" : "verde"}>{apagado ? "Apagado" : "Activo"}</EstadoPill>
-              <TipoPersonaSelector comoEtiqueta valor={s.tipoPersona ?? ""} />
-            </div>
-
-            <DetalleContenido s={s} />
-
-            {pedidos.length > 0 && (
-                <SeccionFormulario plano titulo="Últimos pedidos">
-                  <div className="pn-permisos">
-                    {pedidos.map(o => (
-                      <div key={o.id} className="pn-permisos__fila" style={{ gridTemplateColumns: "minmax(7.5rem,1fr) minmax(0,1fr) auto auto" }}>
-                        <strong>Orden #{o.id.replace(/^\D+-?/, "") || o.id}</strong>
-                        <span>{o.fecha}</span>
-                        <span>{o.total != null ? `$${o.total.toLocaleString("es-CO")}` : ""}</span>
-                        <EstadoPill tono={tonoOrden[o.estado] ?? "gris"}>{o.estado}</EstadoPill>
-                      </div>
-                    ))}
-                  </div>
-                </SeccionFormulario>
-            )}
-          </div>
-        </div>
-        {dialogos}
+      .slice(0, 5)
+    : [];
+  const ventana = detailItem && (
+    <VentanaDetalle
+      onCerrar={() => setDetailItem(null)}
+      titulo={detailItem.nombre}
+      estado={
+        <>
+          <EstadoPill tono={detailItem.estado === "inactivo" ? "gris" : "verde"}>{detailItem.estado === "inactivo" ? "Apagado" : "Activo"}</EstadoPill>
+          <TipoPersonaSelector comoEtiqueta valor={detailItem.tipoPersona ?? ""} />
+        </>
+      }
+    >
+      {/* Las secciones del proveedor se reparten entre las dos columnas. */}
+      <div className="pn-ventana__col">
+        <DetalleContenido s={detailItem} parte="datos" />
       </div>
-    );
-  }
+      <div className="pn-ventana__col">
+        <DetalleContenido s={detailItem} parte="contacto" />
+        {pedidos.length > 0 && (
+          <SeccionFormulario plano titulo="Últimos pedidos">
+            <div className="pn-permisos">
+              {pedidos.map(o => (
+                <div key={o.id} className="pn-permisos__fila pn-ventana__item">
+                  <strong>Orden #{o.id.replace(/^\D+-?/, "") || o.id}</strong>
+                  <span>{o.fecha}</span>
+                  <span>{o.total != null ? `$${o.total.toLocaleString("es-CO")}` : ""}</span>
+                  <EstadoPill tono={tonoOrden[o.estado] ?? "gris"}>{o.estado}</EstadoPill>
+                </div>
+              ))}
+            </div>
+          </SeccionFormulario>
+        )}
+      </div>
+    </VentanaDetalle>
+  );
 
   // ── Lista ──
   return (
@@ -634,6 +632,7 @@ export function SuppliersScreen({
           })
         )}
       </HojaListado>
+      {ventana}
       {dialogos}
     </div>
   );

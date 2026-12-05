@@ -83,7 +83,7 @@ export function Sidebar({
   }, [visible, firstNavRef]);
   const active = (s: Screen) =>
     current === s ||
-    (s === "orden-compra" && current === "nueva-orden-compra") ||
+    (s === "orden-compra" && (current === "nueva-orden-compra" || current === "orden-detalle")) ||
     (s === "gestion-compra" && current === "nueva-compra");
 
   // Returns true if the current user can "Ver" the given permission key. Es la

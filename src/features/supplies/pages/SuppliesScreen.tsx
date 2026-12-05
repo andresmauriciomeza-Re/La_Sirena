@@ -36,6 +36,7 @@ import { EstadoPill } from "@/shared/components/panel/StatusPill";
 import { BarraFiltros } from "@/shared/components/panel/FilterChips";
 import { OpcionesBotones } from "@/shared/components/buttons/OptionButtons";
 import { PaginadorGrande } from "@/shared/components/panel/LargePaginator";
+import { VentanaDetalle } from "@/shared/components/panel/DetailData";
 import { SeccionFormulario } from "@/shared/components/panel/FormSection";
 import { HojaListado, TarjetaFila, TextoRecortado } from "@/shared/components/panel/RowCard";
 import { VacioEstado, SinResultados, EsqueletoTarjetas } from "@/shared/components/panel/EmptyState";
@@ -1200,20 +1201,17 @@ export function GestionInsumosScreen({ canCreate = true, canEdit = true, canDele
         const guardadas = esProd ? (fichas[d.id] ?? []) : [];
         const fv = esProd ? (guardadas.length > 0 ? guardadas[guardadas.length - 1] : fichaDesdeLegacyInsumo(d)) : null;
         return (
-          <Dialog.Root open onOpenChange={abierto => { if (!abierto) cerrarDetalle(); }}>
-            <Dialog.Portal>
-              <Dialog.Overlay className="pn-dialogo-fondo" />
-              <Dialog.Content className="pn-modal pn-modal--medio" aria-describedby={undefined} onInteractOutside={e => e.preventDefault()}>
-                <DevolverFoco />
-                <div className="pn-modal__cab">
-                  <Dialog.Title className="pn-modal__titulo">{d.nombre}</Dialog.Title>
-                  {apagado
-                    ? <EstadoPill tono="gris">Deshabilitado</EstadoPill>
-                    : <EstadoPill tono={stock === "ok" ? "verde" : "rojo"}>{stock === "ok" ? "Alcanza bien" : "Hay que comprar"}</EstadoPill>}
-                </div>
-                <p className="pn-seccion__ayuda" style={{ marginTop: "-0.375rem" }}>{categoriaDe(d.categoriaId)} · {etiquetaTipo(d)}</p>
-
-                <div className="grid gap-4">
+          <VentanaDetalle
+            onCerrar={cerrarDetalle}
+            ancho={esProd ? undefined : 760}
+            unaColumna={!esProd}
+            titulo={d.nombre}
+            estado={apagado
+              ? <EstadoPill tono="gris">Deshabilitado</EstadoPill>
+              : <EstadoPill tono={stock === "ok" ? "verde" : "rojo"}>{stock === "ok" ? "Alcanza bien" : "Hay que comprar"}</EstadoPill>}
+            subtitulo={<>{categoriaDe(d.categoriaId)} · {etiquetaTipo(d)}</>}
+          >
+                <div className="pn-ventana__col">
                   <SeccionFormulario titulo="Cuánto hay">
                     <DatosDetalle datos={[
                       { etiqueta: "Unidad de medida", valor: d.unidadMedida },
@@ -1234,8 +1232,11 @@ export function GestionInsumosScreen({ canCreate = true, canEdit = true, canDele
                       ]),
                     ]} />
                   </SeccionFormulario>
+                  {apagado && <p className="pn-campo__ayuda">{textoUi("comun.ayuda.habilitaPrimero")}</p>}
+                </div>
 
                   {esProd && (
+                    <div className="pn-ventana__col">
                     <SeccionFormulario titulo="Receta (ficha técnica)">
                       {fv && fv.insumos.length > 0 ? (
                         <div className="pn-permisos">
@@ -1250,16 +1251,9 @@ export function GestionInsumosScreen({ canCreate = true, canEdit = true, canDele
                         <p className="pn-seccion__ayuda">{textoUi("comun.ayuda.sinReceta")}</p>
                       )}
                     </SeccionFormulario>
+                    </div>
                   )}
-                </div>
-
-                <div className="pn-dialogo__botones" style={{ marginTop: "1.125rem", justifyContent: "flex-start" }}>
-                  <BotonAccion variante="oscuro" onClick={cerrarDetalle}>Cerrar</BotonAccion>
-                </div>
-                {apagado && <p className="pn-campo__ayuda" style={{ marginTop: "0.625rem" }}>{textoUi("comun.ayuda.habilitaPrimero")}</p>}
-              </Dialog.Content>
-            </Dialog.Portal>
-          </Dialog.Root>
+          </VentanaDetalle>
         );
       })()}
 
