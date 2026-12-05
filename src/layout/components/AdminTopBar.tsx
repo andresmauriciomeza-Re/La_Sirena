@@ -41,7 +41,6 @@ export function AdminTopBar({
     access: "Gestión de acceso",
     perecederos: "Productos no conformes",
     "orden-compra": "Orden de Compra",
-    "orden-detalle": "Orden de Compra",
     "nueva-orden-compra": ordenAEditar ? "Cambiar el pedido" : "Hacer un pedido",
     "gestion-compra": "Gestión de Compras",
     "nueva-compra": "Anotar una factura",
@@ -61,6 +60,7 @@ export function AdminTopBar({
     "gestion-productos": "Productos",
     "cat-producto": "Categoría Productos",
     "recepcion-compra": "Recibir la mercancía",
+    "orden-detalle": "Orden de Compra",
   };
   // Módulo al que pertenece la pantalla actual (para «Estás en: Módulo › Pantalla»).
   const pantallaNombre = labels[current] ?? String(current);

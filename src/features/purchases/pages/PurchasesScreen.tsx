@@ -19,8 +19,8 @@ import { EncabezadoPagina } from "@/shared/components/panel/PageHeader";
 import { EstadoPill } from "@/shared/components/panel/StatusPill";
 import { BarraFiltros, FiltrosChips } from "@/shared/components/panel/FilterChips";
 import { PaginadorGrande } from "@/shared/components/panel/LargePaginator";
+import { VentanaDetalle } from "@/shared/components/panel/DetailData";
 import { SeccionFormulario } from "@/shared/components/panel/FormSection";
-import { ColumnaDetalle, VentanaDetalle } from "@/shared/components/panel/DetailData";
 import { HojaListado, TarjetaFila, TextoRecortado } from "@/shared/components/panel/RowCard";
 import { VacioEstado, SinResultados, EsqueletoTarjetas } from "@/shared/components/panel/EmptyState";
 import { ConfirmModal } from "@/features/purchase-orders/components/ConfirmModal";
@@ -351,7 +351,7 @@ export function GestionCompraScreen({
     g.ordenId ? `Llegó por la orden de compra #${numeroOrden(g.ordenId)}` : "Compra directa, sin orden";
   const estadoCompraConfirm = estadoConfirm ? gestiones.find((g) => g.id === estadoConfirm.id) ?? null : null;
 
-  /** Confirmación de anular (se pinta en el detalle). */
+  /** Confirmación de anular. */
   const dialogoAnular = estadoConfirm && (
     <DialogoConfirmacion
       abierto
@@ -374,46 +374,43 @@ export function GestionCompraScreen({
 
   // ── Detalle de una factura ──
   const det = detail ? gestiones.find((g) => g.id === detail.id) ?? detail : null;
-  const ventanaDetalle = det && (() => {
-    const itemsDetalle: ItemFactura[] = (det.items ?? []).map(item => ({
-      rowId: item.rowId,
-      idInsumo: item.idInsumo,
-      nombre: item.nombre,
-      unidad: item.unidad,
-      cantidad: item.cantidad,
-      costoUnitario: item.costoUnitario,
-      precioUnitario: item.precioUnitario,
-      iva: item.iva,
-      modoIva: item.modoIva ?? "incluido",
-      baseSinIva: item.baseSinIva,
-      montoIva: item.montoIva,
-      tipoItem: item.tipoItem,
-      precioVenta: item.precioVenta,
-      factorPresentacion: item.factorPresentacion,
-      unidadBase: item.unidadBase,
-    }));
-    return (
-      <VentanaDetalle
-        unaColumna
-        onCerrar={() => setDetail(null)}
-        titulo={<>Factura {det.numeroFactura || "sin número"}</>}
-        insignia={<EstadoPill tono={det.estado === "Recibido" ? "verde" : "rojo"}>{det.estado === "Recibido" ? "Recibida" : "Anulada"}</EstadoPill>}
-        subtitulo={<>{det.proveedor || "Sin proveedor"} · {det.fechaFactura || "sin fecha"} · {origenDe(det).replace("Llegó por la orden de compra", "llegó por la orden").replace("Compra directa, sin orden", "compra directa, sin orden")}</>}
-      >
-        <ColumnaDetalle>
-          {det.estado === "Anulado" && (
-            <div className="pn-dialogo__caja pn-dialogo__caja--ambar">
-              <strong>Por qué se anuló:</strong>
-              {det.motivoAnulacion || "No se anotó el motivo"}
-            </div>
-          )}
-          <SeccionFormulario titulo="Qué llegó">
-            <TablaItemsFactura items={itemsDetalle} soloLectura onEdit={() => {}} onRemove={() => {}} />
-          </SeccionFormulario>
-        </ColumnaDetalle>
-      </VentanaDetalle>
-    );
-  })();
+  const itemsDetalle: ItemFactura[] = (det?.items ?? []).map(item => ({
+    rowId: item.rowId,
+    idInsumo: item.idInsumo,
+    nombre: item.nombre,
+    unidad: item.unidad,
+    cantidad: item.cantidad,
+    costoUnitario: item.costoUnitario,
+    precioUnitario: item.precioUnitario,
+    iva: item.iva,
+    modoIva: item.modoIva ?? "incluido",
+    baseSinIva: item.baseSinIva,
+    montoIva: item.montoIva,
+    tipoItem: item.tipoItem,
+    precioVenta: item.precioVenta,
+    factorPresentacion: item.factorPresentacion,
+    unidadBase: item.unidadBase,
+  }));
+  const ventana = det && (
+    <VentanaDetalle
+      onCerrar={() => setDetail(null)}
+      ancho={1000}
+      unaColumna
+      titulo={`Factura ${det.numeroFactura || "sin número"}`}
+      estado={<EstadoPill tono={det.estado === "Recibido" ? "verde" : "rojo"}>{det.estado === "Recibido" ? "Recibida" : "Anulada"}</EstadoPill>}
+      subtitulo={<>{det.proveedor || "Sin proveedor"} · {det.fechaFactura || "sin fecha"} · {origenDe(det).replace("Llegó por la orden de compra", "llegó por la orden").replace("Compra directa, sin orden", "compra directa, sin orden")}</>}
+      aviso={det.estado === "Anulado" ? (
+        <div className="pn-dialogo__caja pn-dialogo__caja--ambar">
+          <strong>Por qué se anuló:</strong>
+          {det.motivoAnulacion || "No se anotó el motivo"}
+        </div>
+      ) : null}
+    >
+      <SeccionFormulario titulo="Qué llegó">
+        <TablaItemsFactura items={itemsDetalle} soloLectura onEdit={() => {}} onRemove={() => {}} />
+      </SeccionFormulario>
+    </VentanaDetalle>
+  );
 
   // ── Lista ──
   return (
@@ -510,7 +507,7 @@ export function GestionCompraScreen({
           ))
         )}
       </HojaListado>
-      {ventanaDetalle}
+      {ventana}
       {dialogoAnular}
     </div>
   );

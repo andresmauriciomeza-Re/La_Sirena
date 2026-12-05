@@ -1,11 +1,11 @@
 import { type OrdenCompra, type GestionCompra, type OrdenItem, calcTotal, type EstadoOrden, fmtCOP, totalLineaOrden } from "@/features/purchase-orders/utils/purchase-orders";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useLayoutEffect } from "react";
 import { formatearFechaHora } from "@/shared/utils/time";
 import { type TonoPill, EstadoPill } from "@/shared/components/panel/StatusPill";
 import { SeccionFormulario } from "@/shared/components/panel/FormSection";
 import { etiquetaModoIvaSimple } from "@/features/purchases/services/vat";
 import { esEmpaque, etiquetaPresentacion } from "@/shared/utils/units";
-import { ColumnaDetalle, DatosDetalle, Historial, VentanaDetalle } from "@/shared/components/panel/DetailData";
+import { DatosDetalle, Historial, VentanaDetalle } from "@/shared/components/panel/DetailData";
 
 export function OrdenDetallePageContenido({
   orden,
@@ -59,41 +59,62 @@ export function OrdenDetallePageContenido({
   const filasFactura = (items: OrdenItem[], noPedido: boolean) => (
     <div className="pn-permisos">
       {items.map(item => (
-        <div key={item.rowId} className="pn-permisos__fila pn-oc-linea">
+        <div key={item.rowId} className="pn-permisos__fila pn-ventana__item">
           <strong>{item.nombre}</strong>
-          <strong>{fmtCOP(totalLineaOrden(item))}</strong>
           <span>{item.cantidad} {item.unidad} · {fmtCOP(item.costoUnitario)}</span>
           {noPedido ? <EstadoPill tono="ambar">No se pidió</EstadoPill> : <span />}
+          <strong>{fmtCOP(totalLineaOrden(item))}</strong>
         </div>
       ))}
     </div>
   );
 
+  // Alto máximo visible del cuerpo de la ventana (depende del encabezado y del
+  // aviso): lo usa panel.css para la columna fija de «Qué se pidió».
+  const listaRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const lista = listaRef.current;
+    const ventana = lista?.closest<HTMLElement>(".pn-ventana");
+    const cuerpo = lista?.closest<HTMLElement>(".pn-ventana__cuerpo");
+    if (!ventana || !cuerpo) return;
+    const medir = () => {
+      const { paddingTop, paddingBottom } = getComputedStyle(cuerpo);
+      const alto = parseFloat(getComputedStyle(ventana).maxHeight)
+        - (ventana.offsetHeight - cuerpo.offsetHeight) - parseFloat(paddingTop) - parseFloat(paddingBottom);
+      cuerpo.style.setProperty("--pn-alto-visible", `${Math.floor(alto)}px`);
+    };
+    medir();
+    const observador = new ResizeObserver(medir);
+    observador.observe(ventana);
+    window.addEventListener("resize", medir);
+    return () => { observador.disconnect(); window.removeEventListener("resize", medir); };
+  }, []);
+
   return (
     <VentanaDetalle
       onCerrar={onBack}
-      titulo={<>Orden de compra #{numero}</>}
-      insignia={<EstadoPill tono={tonoEstado[orden.estado]}>{orden.estado}</EstadoPill>}
+      titulo={`Orden de compra #${numero}`}
+      estado={<EstadoPill tono={tonoEstado[orden.estado]}>{orden.estado}</EstadoPill>}
       subtitulo={<>{orden.proveedor} · {orden.fecha} · {orden.estado} el {fechaEstado}</>}
+      aviso={orden.estado === "Anulado" && orden.motivoAnulacion ? (
+        <div className="pn-dialogo__caja pn-dialogo__caja--ambar">
+          <strong>Por qué se anuló:</strong>
+          {orden.motivoAnulacion}
+        </div>
+      ) : null}
     >
-      <ColumnaDetalle className="pn-oc-pedido">
-        {orden.estado === "Anulado" && orden.motivoAnulacion && (
-          <div className="pn-dialogo__caja pn-dialogo__caja--ambar">
-            <strong>Por qué se anuló:</strong>
-            {orden.motivoAnulacion}
-          </div>
-        )}
+      <div className="pn-ventana__col">
+        <div className="pn-ventana__lista" ref={listaRef}>
         <SeccionFormulario titulo="Qué se pidió">
-          <div className="pn-permisos pn-oc-lista">
+          <div className="pn-permisos">
             {orden.items.map(item => {
               const facturado = item.facturado ?? insumosFacturados.has(item.idInsumo);
               return (
-                <div key={item.rowId} className="pn-permisos__fila pn-oc-linea">
+                <div key={item.rowId} className="pn-permisos__fila pn-ventana__item">
                   <div>
                     <strong>{item.nombre}</strong>
                     <div style={{ fontSize: "1rem", color: "var(--gris-texto)" }}>{etiquetaModoIvaSimple(item.modoIva ?? "incluido")}</div>
                   </div>
-                  <strong>{fmtCOP(item.subtotal ?? item.cantidad * item.precioUnitario)}</strong>
                   <span>
                     {item.cantidad}
                     {esEmpaque(item.unidad)
@@ -102,17 +123,19 @@ export function OrdenDetallePageContenido({
                     {" · "}{fmtCOP(item.precioUnitario)}
                   </span>
                   <EstadoPill tono={facturado ? "verde" : "ambar"}>{facturado ? "Completo" : "Falta"}</EstadoPill>
+                  <strong>{fmtCOP(item.subtotal ?? item.cantidad * item.precioUnitario)}</strong>
                 </div>
               );
             })}
           </div>
-          <p className="pn-oc-total tabular-nums">
+          <p className="tabular-nums" style={{ font: "600 1.5rem var(--font-titulo)", margin: "0.5rem 0 0", textAlign: "right" }}>
             Total con IVA: {fmtCOP(orden.total ?? calcTotal(orden.items))}
           </p>
         </SeccionFormulario>
-      </ColumnaDetalle>
+        </div>
+      </div>
 
-      <ColumnaDetalle>
+      <div className="pn-ventana__col">
         <SeccionFormulario titulo="Facturas">
           {facturas.length === 0 ? (
             <p className="pn-seccion__ayuda">Todavía no hay facturas de esta orden.</p>
@@ -155,7 +178,7 @@ export function OrdenDetallePageContenido({
                       </p>
                     </div>
                   )}
-                  <p className="pn-oc-total tabular-nums" style={{ margin: 0 }}>
+                  <p className="tabular-nums" style={{ font: "600 1.625rem var(--font-titulo)", margin: 0, textAlign: "right" }}>
                     Total pagado: {fmtCOP(totalPagado)}
                   </p>
                 </div>
@@ -175,7 +198,7 @@ export function OrdenDetallePageContenido({
             />
           </SeccionFormulario>
         )}
-      </ColumnaDetalle>
+      </div>
     </VentanaDetalle>
   );
 }

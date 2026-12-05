@@ -71,7 +71,7 @@ import { CamposPedido } from "@/features/production-orders/components/OrderField
 import { HORNEADO_MIN, esDecimal, fmtMinutos, normalizarNombre, normalizar, esPizzaProducto, fichaVigente, snapshotDeFicha, type Faltante, type OrdenForm, requeridosDeLinea, resumenNecesita } from "@/features/production-orders/utils/production-orders";
 import { hoyLocal, siguienteOrdenId } from "@/features/production-orders/utils/production-orders";
 import { VentanaAccesible } from "@/shared/components/panel/ConfirmDialog";
-import { ColumnaDetalle, VentanaDetalle } from "@/shared/components/panel/DetailData";
+import { VentanaDetalle } from "@/shared/components/panel/DetailData";
 import { Asterisco, LeyendaObligatorio, TextoError } from "@/shared/components/panel/FormField";
 
 const SERIF = "var(--font-titulo)";
@@ -1988,22 +1988,23 @@ export function OrdenProduccionScreen({
       </AnimatePresence>
 
       {/* ── Modal: Ver detalle ── */}
-      {detailItem && (
-        <VentanaDetalle
-          className="pn-orden"
-          onCerrar={() => setDetailItem(null)}
-          titulo={<>
-            {detailItem.lineas.map((l) => l.nombre).join(", ") || `Orden OP-${detailItem.id.replace("OP-", "")}`}
-            {detailItem.tipo === "pedido" && detailItem.cliente ? ` para ${detailItem.cliente}` : ""}
-          </>}
-          subtitulo={detailItem.tipo === "pedido"
-            ? `Pedido de cliente${detailItem.ventaNumero ? ` #${detailItem.ventaNumero}` : ""}${detailItem.ventaLocal ? " · venta del local" : detailItem.fechaSolicitada ? ` · recoge ${formatearFechaHora(detailItem.fechaSolicitada, detailItem.horaSolicitada)}` : ""}`
-            : `Para tener listo · Orden OP-${detailItem.id.replace("OP-", "")}`}
-          pie={
-            <button onClick={() => setVerFicha({ ordenId: detailItem.id, lineaIdx: 0 })} className="flex-1 py-2.5 max-md:min-h-11 bg-primary rounded-xl text-lg font-semibold text-white hover:bg-red-700 cursor-pointer transition-colors">Ver ficha del producto</button>
-          }
-        >
-                <ColumnaDetalle className="pn-orden__col">
+      <AnimatePresence>
+        {detailItem && (
+          <VentanaDetalle
+            className="pn-orden"
+            onCerrar={() => setDetailItem(null)}
+            titulo={<>
+              {detailItem.lineas.map((l) => l.nombre).join(", ") || `Orden OP-${detailItem.id.replace("OP-", "")}`}
+              {detailItem.tipo === "pedido" && detailItem.cliente ? ` para ${detailItem.cliente}` : ""}
+            </>}
+            subtitulo={detailItem.tipo === "pedido"
+              ? `Pedido de cliente${detailItem.ventaNumero ? ` #${detailItem.ventaNumero}` : ""}${detailItem.ventaLocal ? " · venta del local" : detailItem.fechaSolicitada ? ` · recoge ${formatearFechaHora(detailItem.fechaSolicitada, detailItem.horaSolicitada)}` : ""}`
+              : `Para tener listo · Orden OP-${detailItem.id.replace("OP-", "")}`}
+            pie={
+              <button onClick={() => setVerFicha({ ordenId: detailItem.id, lineaIdx: 0 })} className="flex-1 py-2.5 max-md:min-h-11 bg-primary rounded-xl text-lg font-semibold text-white hover:bg-red-700 cursor-pointer transition-colors">Ver ficha del producto</button>
+            }
+          >
+                <div className="pn-ventana__col">
                 {/* Los tres pasos de la cocina */}
                 <ol className="pn-pasos" aria-label="En qué paso va la orden" style={{ margin: 0 }}>
                   {(["Recibida", "En la cocina", "Lista para entregar"] as const).map((paso, i) => {
@@ -2202,8 +2203,8 @@ export function OrdenProduccionScreen({
                   </div>
                 </div>
 
-                </ColumnaDetalle>
-                <ColumnaDetalle className="pn-orden__col">
+                </div>
+                <div className="pn-ventana__col">
                 {detailItem.tipo === "preparacion" && (
                   <div className="pn-orden__insumos">
                     <p className="text-base font-semibold text-muted-foreground mb-1.5">Insumos usados</p>
@@ -2449,9 +2450,10 @@ export function OrdenProduccionScreen({
                   );
                 })()}
                 </details>
-                </ColumnaDetalle>
-        </VentanaDetalle>
-      )}
+                </div>
+          </VentanaDetalle>
+        )}
+      </AnimatePresence>
 
       {/* ── Modal: Ver ficha del producto (solo lectura, sobre el detalle) ── */}
       <AnimatePresence>
@@ -2476,10 +2478,10 @@ export function OrdenProduccionScreen({
             <VentanaAccesible onCerrar={() => setVerFicha(null)} className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
               <motion.div initial={{ scale: .95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: .95, opacity: 0 }} transition={{ duration: .15 }}
-                className="bg-card rounded-2xl w-full max-w-2xl shadow-2xl border border-border flex flex-col max-h-[90vh]">
+                className="pn-ficha-ver bg-card rounded-2xl w-full max-w-2xl shadow-2xl border border-border flex flex-col max-h-[90vh]">
                 <div className="shrink-0 flex items-center justify-between gap-3 px-5 py-4 border-b border-border">
                   <h3 className="pn-modal__titulo text-foreground min-w-0 truncate">Ficha técnica — {linea.nombre}</h3>
-                  <button aria-label="Cerrar" onClick={() => setVerFicha(null)} className="p-1.5 max-md:p-3.5 max-md:-m-2 rounded-lg hover:bg-muted cursor-pointer text-muted-foreground shrink-0"><X className="w-4 h-4" /></button>
+                  <BotonAccion data-foco-inicial variante="normal" onClick={() => setVerFicha(null)}>Cerrar</BotonAccion>
                 </div>
                 <div className="flex-1 min-h-0 flex flex-col px-5 py-4 space-y-3">
                   {detailItem.lineas.length > 1 && (
@@ -2546,9 +2548,6 @@ export function OrdenProduccionScreen({
                       </div>
                     </>
                   )}
-                </div>
-                <div className="shrink-0 px-5 py-4 border-t border-border">
-                  <button onClick={() => setVerFicha(null)} className="w-full py-2.5 max-md:min-h-11 bg-muted rounded-xl text-sm font-semibold text-foreground hover:bg-border cursor-pointer transition-colors">Cerrar</button>
                 </div>
               </motion.div>
             </VentanaAccesible>

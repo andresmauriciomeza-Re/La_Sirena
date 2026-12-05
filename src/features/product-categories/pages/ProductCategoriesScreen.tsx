@@ -15,8 +15,8 @@ import { EstadoPill } from "@/shared/components/panel/StatusPill";
 import { OpcionesBotones } from "@/shared/components/buttons/OptionButtons";
 import { HojaListado, TarjetaFila, TextoRecortado } from "@/shared/components/panel/RowCard";
 import { PaginadorGrande } from "@/shared/components/panel/LargePaginator";
+import { VentanaDetalle } from "@/shared/components/panel/DetailData";
 import { SeccionFormulario } from "@/shared/components/panel/FormSection";
-import { ColumnaDetalle, VentanaDetalle } from "@/shared/components/panel/DetailData";
 import { VacioEstado, SinResultados, EsqueletoTarjetas } from "@/shared/components/panel/EmptyState";
 import { MensajeError } from "@/shared/components/FormInputs";
 import { ConfirmDeleteModal } from "@/shared/components/ConfirmDeleteModal";
@@ -492,26 +492,23 @@ export function CategoriaProductoScreen({ categorias, cargando = false, errorCar
   );
 
   // ── Detalle ──
-  const ventanaDetalle = detailItem && (() => {
-    const c = categorias.find(x => x.id === detailItem.id) ?? detailItem;
-    return (
-      <VentanaDetalle
-        unaColumna
-        onCerrar={() => setDetailItem(null)}
-        antes={<span aria-hidden="true" style={{ fontSize: "3rem", lineHeight: 1 }}>{c.icono}</span>}
-        titulo={<>Categoría: {c.nombre}</>}
-        insignia={<PillEstado c={c} />}
-        subtitulo={c.descripcion?.trim() || "Todavía no tiene descripción"}
-      >
-        <ColumnaDetalle>
-          <SeccionFormulario titulo="Sus productos">
-            <p style={{ fontSize: "1.375rem", fontWeight: 600, margin: 0 }}>{cuentaMenu(c)}</p>
-            <p className="pn-seccion__ayuda" style={{ margin: "0.5rem 0 0" }}>Para ver y cambiar cada producto, entra a Productos.</p>
-          </SeccionFormulario>
-        </ColumnaDetalle>
-      </VentanaDetalle>
-    );
-  })();
+  const detalle = detailItem && (categorias.find(x => x.id === detailItem.id) ?? detailItem);
+  const ventana = detalle && (
+    <VentanaDetalle
+      onCerrar={() => setDetailItem(null)}
+      ancho={640}
+      unaColumna
+      icono={<span aria-hidden="true" style={{ fontSize: "3rem", lineHeight: 1 }}>{detalle.icono}</span>}
+      titulo={`Categoría: ${detalle.nombre}`}
+      estado={<PillEstado c={detalle} />}
+      subtitulo={detalle.descripcion?.trim() || "Todavía no tiene descripción"}
+    >
+      <SeccionFormulario titulo="Sus productos">
+        <p style={{ fontSize: "1.375rem", fontWeight: 600, margin: 0 }}>{cuentaMenu(detalle)}</p>
+        <p className="pn-seccion__ayuda" style={{ margin: "0.5rem 0 0" }}>Para ver y cambiar cada producto, entra a Productos.</p>
+      </SeccionFormulario>
+    </VentanaDetalle>
+  );
 
   // ── Lista ──
   return (
@@ -585,7 +582,7 @@ export function CategoriaProductoScreen({ categorias, cargando = false, errorCar
           <p className="pn-nota">Si apagas una categoría, sus productos se esconden del menú de la página. No se borra nada.</p>
         </>
       )}
-      {ventanaDetalle}
+      {ventana}
       {dialogos}
     </div>
   );

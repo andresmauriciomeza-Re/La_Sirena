@@ -9,7 +9,7 @@ import { AvisoBanner } from "@/shared/components/panel/NoticeBanner";
 import { BotonAccion, BotonIcono } from "@/shared/components/buttons/ActionButton";
 import { BuscadorGrande } from "@/shared/components/panel/LargeSearch";
 import { CampoFormulario, LeyendaObligatorio } from "@/shared/components/panel/FormField";
-import { ColumnaDetalle, DatosDetalle, VentanaDetalle } from "@/shared/components/panel/DetailData";
+import { DatosDetalle, VentanaDetalle } from "@/shared/components/panel/DetailData";
 import { DialogoConfirmacion } from "@/shared/components/panel/ConfirmDialog";
 import { EncabezadoPagina } from "@/shared/components/panel/PageHeader";
 import { EstadoPill } from "@/shared/components/panel/StatusPill";
@@ -280,36 +280,35 @@ export function GestionClientesScreen({ canCreate = true, canEdit = true, puedeV
   );
 
   // ── Detalle de un cliente ──
-  const ventanaDetalle = detailItem && (() => {
-    // La lista se recarga al cambiar el estado: se toma la versión más nueva.
-    const c = clientes.find(x => x.id === detailItem.id) ?? detailItem;
-    return (
-      <VentanaDetalle
-        onCerrar={() => setDetailItem(null)}
-        antes={<Avatar c={c} tam={56} />}
-        titulo={c.nombre}
-        insignia={<EstadoCompra activo={c.activo} />}
-      >
-        <ColumnaDetalle>
-          <SeccionFormulario titulo="Sus datos">
-            <DatosDetalle datos={[
-              { etiqueta: "Documento", valor: documentoLegible(c.tipoDocumento, c.numeroDocumento) },
-              { etiqueta: "Correo", valor: c.correo || "—" },
-              { etiqueta: "Celular", valor: c.telefono || "—" },
-            ]} />
-          </SeccionFormulario>
-        </ColumnaDetalle>
-        <ColumnaDetalle>
-          <SeccionFormulario titulo="Resumen">
-            <DatosDetalle datos={[
-              { etiqueta: "Pedidos hechos", valor: <span className="tabular-nums" style={{ font: "600 var(--pn-texto-cifra) var(--font-titulo)" }}>{c.pedidos}</span> },
-            ]} />
-            {puedeVerPedidos && <HistorialPedidos key={c.id} clienteId={c.id} onVerPedido={onVerPedido && (venta => { setDetailItem(null); onVerPedido(venta); })} />}
-          </SeccionFormulario>
-        </ColumnaDetalle>
-      </VentanaDetalle>
-    );
-  })();
+  // ── Detalle de un cliente ──
+  // La lista se recarga al cambiar el estado: se toma la versión más nueva.
+  const c = detailItem && (clientes.find(x => x.id === detailItem.id) ?? detailItem);
+  const ventana = c && (
+    <VentanaDetalle
+      onCerrar={() => setDetailItem(null)}
+      icono={<Avatar c={c} tam={64} />}
+      titulo={c.nombre}
+      estado={<EstadoCompra activo={c.activo} />}
+    >
+      <div className="pn-ventana__col">
+        <SeccionFormulario titulo="Sus datos">
+          <DatosDetalle datos={[
+            { etiqueta: "Documento", valor: documentoLegible(c.tipoDocumento, c.numeroDocumento) },
+            { etiqueta: "Correo", valor: c.correo || "—" },
+            { etiqueta: "Celular", valor: c.telefono || "—" },
+          ]} />
+        </SeccionFormulario>
+      </div>
+      <div className="pn-ventana__col">
+        <SeccionFormulario titulo="Resumen">
+          <DatosDetalle datos={[
+            { etiqueta: "Pedidos hechos", valor: <span className="tabular-nums" style={{ font: "600 var(--pn-texto-cifra) var(--font-titulo)" }}>{c.pedidos}</span> },
+          ]} />
+          {puedeVerPedidos && <HistorialPedidos key={c.id} clienteId={c.id} onVerPedido={onVerPedido && (venta => { setDetailItem(null); onVerPedido(venta); })} />}
+        </SeccionFormulario>
+      </div>
+    </VentanaDetalle>
+  );
 
   // ── Lista ──
   return (
@@ -394,7 +393,7 @@ export function GestionClientesScreen({ canCreate = true, canEdit = true, puedeV
           ))
         )}
       </HojaListado>
-      {ventanaDetalle}
+      {ventana}
       {dialogoDesactivar}
       <DialogoConfirmacion
         abierto={!!deleteItem}

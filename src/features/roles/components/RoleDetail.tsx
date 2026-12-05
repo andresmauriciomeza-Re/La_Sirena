@@ -1,9 +1,7 @@
 import { type Rol, AREAS_MATRIZ, KEY, frasePermisos, textoPersonas } from "@/features/roles/utils/roles";
-import * as Dialog from "@radix-ui/react-dialog";
 import { EstadoPill } from "@/shared/components/panel/StatusPill";
-import { DatosDetalle } from "@/shared/components/panel/DetailData";
+import { DatosDetalle, VentanaDetalle } from "@/shared/components/panel/DetailData";
 import { BotonAccion } from "@/shared/components/buttons/ActionButton";
-import { DevolverFoco } from "@/shared/components/panel/ConfirmDialog";
 
 // ── Ver qué puede hacer un cargo ──────────────────────────────────────
 export function DetalleCargo({ rol, onClose, onIrAEmpleados, puedeCambiar }: {
@@ -14,18 +12,12 @@ export function DetalleCargo({ rol, onClose, onIrAEmpleados, puedeCambiar }: {
 }) {
   const personas = rol.usuariosAsignados ?? 0;
   return (
-    <Dialog.Root open onOpenChange={abierto => { if (!abierto) onClose(); }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="pn-dialogo-fondo" />
-        <Dialog.Content className="pn-modal pn-modal--medio" aria-describedby={undefined} onInteractOutside={e => e.preventDefault()}>
-          <DevolverFoco />
-          <div className="pn-modal__cab">
-            <Dialog.Title className="pn-modal__titulo">Cargo: {rol.nombre}</Dialog.Title>
-            <EstadoPill tono={rol.activo ? "verde" : "gris"}>{rol.activo ? "Encendido" : "Apagado"}</EstadoPill>
-          </div>
-          {rol.descripcion && <DatosDetalle datos={[{ etiqueta: "Para qué sirve", valor: rol.descripcion }]} />}
-
-          <div className="pn-cargo-detalle">
+    <VentanaDetalle
+      onCerrar={onClose}
+      titulo={`Cargo: ${rol.nombre}`}
+      estado={<EstadoPill tono={rol.activo ? "verde" : "gris"}>{rol.activo ? "Encendido" : "Apagado"}</EstadoPill>}
+    >
+          <div className="pn-ventana__col">
             <section className="pn-seccion">
               <h2>Qué puede hacer</h2>
               {AREAS_MATRIZ.map(({ modulo, subs }) => (
@@ -49,8 +41,11 @@ export function DetalleCargo({ rol, onClose, onIrAEmpleados, puedeCambiar }: {
                 </div>
               ))}
             </section>
+          </div>
 
-            <aside className="pn-seccion" style={{ alignSelf: "start" }}>
+          <div className="pn-ventana__col">
+            {rol.descripcion && <DatosDetalle datos={[{ etiqueta: "Para qué sirve", valor: rol.descripcion }]} />}
+            <aside className="pn-seccion">
               <h2>Quiénes lo tienen</h2>
               <p className="pn-seccion__ayuda">{textoPersonas(personas)}</p>
               {onIrAEmpleados && (
@@ -59,18 +54,12 @@ export function DetalleCargo({ rol, onClose, onIrAEmpleados, puedeCambiar }: {
                 </BotonAccion>
               )}
             </aside>
+            {puedeCambiar && rol.activo && (
+              <p className="pn-campo__ayuda">
+                Para cambiar lo que puede hacer, primero apágalo desde la lista de cargos.
+              </p>
+            )}
           </div>
-
-          <div className="pn-dialogo__botones" style={{ marginTop: "1.125rem" }}>
-            <BotonAccion variante="oscuro" onClick={onClose}>Cerrar</BotonAccion>
-          </div>
-          {puedeCambiar && rol.activo && (
-            <p className="pn-campo__ayuda" style={{ marginTop: "0.625rem" }}>
-              Para cambiar lo que puede hacer, primero apágalo desde la lista de cargos.
-            </p>
-          )}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    </VentanaDetalle>
   );
 }

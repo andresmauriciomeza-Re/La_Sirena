@@ -9,12 +9,7 @@ import { formatoNit } from "@/features/suppliers/hooks/useSupplierForm";
  * es lo que se ve. Los campos sin dato salen "—". Los proveedores antiguos sin
  * tipo siguen mostrando el bloque de contacto viejo.
  */
-export function DetalleContenido({ s, parte }: {
-  s: Supplier;
-  /** La ventana de detalle reparte las secciones en dos columnas. */
-  parte: "datos" | "contacto";
-}) {
-  const datos = parte === "datos";
+export function DetalleContenido({ s, parte }: { s: Supplier; parte: "datos" | "contacto" }) {
   const esNatural = s.tipoPersona === "Persona Natural";
   const esJuridica = s.tipoPersona === "Persona Jurídica";
   const v = (x?: string) => (x ?? "").trim() || "—";
@@ -27,7 +22,7 @@ export function DetalleContenido({ s, parte }: {
 
   return (
     <div className="grid">
-      {esNatural && datos && (
+      {esNatural && parte === "datos" && (
           <SeccionFormulario plano titulo="Datos del proveedor">
             <DatosDetalle datos={[
               { etiqueta: "Nombre completo", valor: v(nombreCompleto) },
@@ -35,8 +30,7 @@ export function DetalleContenido({ s, parte }: {
             ]} />
           </SeccionFormulario>
       )}
-
-      {esNatural && !datos && (
+      {esNatural && parte === "contacto" && (
           <SeccionFormulario plano titulo="Con quién hablar para pedir">
             <DatosDetalle datos={[
               { etiqueta: "Teléfono", valor: v(s.telefono) },
@@ -46,7 +40,7 @@ export function DetalleContenido({ s, parte }: {
           </SeccionFormulario>
       )}
 
-      {esJuridica && datos && (
+      {esJuridica && parte === "datos" && (
         <>
           <SeccionFormulario plano titulo="Datos de la empresa">
             <DatosDetalle datos={[
@@ -85,8 +79,7 @@ export function DetalleContenido({ s, parte }: {
           </SeccionFormulario>
         </>
       )}
-
-      {esJuridica && !datos && (
+      {esJuridica && parte === "contacto" && (
           <SeccionFormulario plano titulo="Con quién hablar para pedir">
             <DatosDetalle datos={[
               { etiqueta: "Asesor", valor: v(s.contactoNombre || s.asesorComercial) },
@@ -99,7 +92,7 @@ export function DetalleContenido({ s, parte }: {
       )}
 
       {/* Proveedor antiguo sin tipo de persona registrado. */}
-      {!esNatural && !esJuridica && datos && (
+      {!esNatural && !esJuridica && parte === "datos" && (
         <SeccionFormulario plano titulo="Datos del proveedor">
           <DatosDetalle datos={[
             { etiqueta: "Nombre", valor: v(s.nombre) },

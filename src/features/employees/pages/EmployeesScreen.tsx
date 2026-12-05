@@ -11,7 +11,7 @@ import { AvisoBanner } from "@/shared/components/panel/NoticeBanner";
 import { BotonAccion, BotonIcono } from "@/shared/components/buttons/ActionButton";
 import { BuscadorGrande } from "@/shared/components/panel/LargeSearch";
 import { CampoFormulario, Asterisco, LeyendaObligatorio } from "@/shared/components/panel/FormField";
-import { ColumnaDetalle, DatosDetalle, VentanaDetalle } from "@/shared/components/panel/DetailData";
+import { DatosDetalle, VentanaDetalle } from "@/shared/components/panel/DetailData";
 import { DialogoConfirmacion } from "@/shared/components/panel/ConfirmDialog";
 import { EncabezadoPagina } from "@/shared/components/panel/PageHeader";
 import { EstadoPill } from "@/shared/components/panel/StatusPill";
@@ -807,66 +807,64 @@ export function GestionEmpleadosScreen({
   );
 
   // ── Detalle ──
-  const ventanaDetalle = detailItem && (() => {
-    const d = detailItem;
-    const anteriores = detalleHistorial.slice(1);
-    return (
-      <VentanaDetalle
-        onCerrar={() => setDetailItem(null)}
-        antes={<Avatar e={d} tam={56} />}
-        titulo={d.nombre}
-        insignia={<EstadoTrabajo activo={d.activo} />}
-        subtitulo={<>{cargoTexto(d.rolIds)} · {contratoTexto(d).toLowerCase()}</>}
-      >
-        <ColumnaDetalle>
-          <SeccionFormulario titulo="Sus datos">
-            <DatosDetalle datos={[
-              { etiqueta: "Documento", valor: documentoLegible(d.tipoDocumento, d.numeroDocumento) },
-              { etiqueta: "Correo", valor: d.correo },
-              { etiqueta: "Celular", valor: d.telefono || "—" },
-              { etiqueta: "Su cuenta", valor: d.invitacionPendiente ? "Todavía no abre la invitación" : "✓ Ya entró al sistema" },
-            ]} />
-            <p className="pn-campo__ayuda" style={{ fontSize: "1.0625rem", marginTop: "1rem" }}>
-              Los cambia la misma persona en su perfil mientras trabaje aquí.
-            </p>
-          </SeccionFormulario>
-          <SeccionFormulario titulo="Contrato actual">
-            <DatosDetalle datos={[
-              { etiqueta: "Cargo", valor: cargoTexto(d.rolIds) },
-              { etiqueta: "Empezó", valor: fechaLarga(d.fechaInicio) },
-              { etiqueta: "Termina", valor: d.fechaFinal ? fechaLarga(d.fechaFinal) : "Sin fecha de fin" },
-            ]} />
-          </SeccionFormulario>
-        </ColumnaDetalle>
-        <ColumnaDetalle>
-          <SeccionFormulario titulo="Contratos anteriores">
-            {anteriores.length === 0 ? (
-              <p className="pn-seccion__ayuda">Todavía no tiene contratos anteriores.</p>
-            ) : (
-              <div className="pn-permisos">
-                {(verTodoHistorial ? anteriores : anteriores.slice(0, 3)).map(c => (
-                  <div key={c.id} className="pn-permisos__fila" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,2fr)" }}>
-                    <strong>{cargoTexto(c.rolIds)}</strong>
-                    <span>{fechaLarga(c.fechaInicio)} → {c.fechaFinal ? fechaLarga(c.fechaFinal) : "sin fecha de fin"}</span>
-                  </div>
-                ))}
-                {anteriores.length > 3 && (
-                  <button
-                    type="button"
-                    className="pn-boton pn-boton--normal justify-self-start self-center"
-                    aria-expanded={verTodoHistorial}
-                    onClick={() => setVerTodoHistorial(v => !v)}
-                  >
-                    {verTodoHistorial ? "Ver menos" : `Ver todos (${anteriores.length})`}
-                  </button>
-                )}
-              </div>
-            )}
-          </SeccionFormulario>
-        </ColumnaDetalle>
-      </VentanaDetalle>
-    );
-  })();
+  const d = detailItem;
+  const anteriores = detalleHistorial.slice(1);
+  const ventana = d && (
+    <VentanaDetalle
+      onCerrar={() => setDetailItem(null)}
+      icono={<Avatar e={d} tam={64} />}
+      titulo={d.nombre}
+      estado={<EstadoTrabajo activo={d.activo} />}
+      subtitulo={<>{cargoTexto(d.rolIds)} · {contratoTexto(d).toLowerCase()}</>}
+    >
+      <div className="pn-ventana__col">
+        <SeccionFormulario titulo="Sus datos">
+          <DatosDetalle datos={[
+            { etiqueta: "Documento", valor: documentoLegible(d.tipoDocumento, d.numeroDocumento) },
+            { etiqueta: "Correo", valor: d.correo },
+            { etiqueta: "Celular", valor: d.telefono || "—" },
+            { etiqueta: "Su cuenta", valor: d.invitacionPendiente ? "Todavía no abre la invitación" : "✓ Ya entró al sistema" },
+          ]} />
+          <p className="pn-campo__ayuda" style={{ fontSize: "1.0625rem", marginTop: "1rem" }}>
+            Los cambia la misma persona en su perfil mientras trabaje aquí.
+          </p>
+        </SeccionFormulario>
+        <SeccionFormulario titulo="Contrato actual">
+          <DatosDetalle datos={[
+            { etiqueta: "Cargo", valor: cargoTexto(d.rolIds) },
+            { etiqueta: "Empezó", valor: fechaLarga(d.fechaInicio) },
+            { etiqueta: "Termina", valor: d.fechaFinal ? fechaLarga(d.fechaFinal) : "Sin fecha de fin" },
+          ]} />
+        </SeccionFormulario>
+      </div>
+      <div className="pn-ventana__col">
+        <SeccionFormulario titulo="Contratos anteriores">
+          {anteriores.length === 0 ? (
+            <p className="pn-seccion__ayuda">Todavía no tiene contratos anteriores.</p>
+          ) : (
+            <div className="pn-permisos">
+              {(verTodoHistorial ? anteriores : anteriores.slice(0, 3)).map(c => (
+                <div key={c.id} className="pn-permisos__fila" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,2fr)" }}>
+                  <strong>{cargoTexto(c.rolIds)}</strong>
+                  <span>{fechaLarga(c.fechaInicio)} → {c.fechaFinal ? fechaLarga(c.fechaFinal) : "sin fecha de fin"}</span>
+                </div>
+              ))}
+              {anteriores.length > 3 && (
+                <button
+                  type="button"
+                  className="pn-boton pn-boton--normal justify-self-start self-center"
+                  aria-expanded={verTodoHistorial}
+                  onClick={() => setVerTodoHistorial(v => !v)}
+                >
+                  {verTodoHistorial ? "Ver menos" : `Ver todos (${anteriores.length})`}
+                </button>
+              )}
+            </div>
+          )}
+        </SeccionFormulario>
+      </div>
+    </VentanaDetalle>
+  );
 
   // ── Lista ──
   return (
@@ -959,7 +957,7 @@ export function GestionEmpleadosScreen({
           ))
         )}
       </HojaListado>
-      {ventanaDetalle}
+      {ventana}
       {dialogos}
       {formularios}
     </div>

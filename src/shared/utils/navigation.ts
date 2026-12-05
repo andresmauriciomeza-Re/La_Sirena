@@ -267,6 +267,8 @@ export const SCREEN_PERM_KEY: Partial<Record<Screen, string>> = {
   "supplies": KEY("Compras", "Insumos"),
   "suppliers": KEY("Compras", "Proveedores"),
   "orden-compra": KEY("Compras", "Orden de Compra"),
+  "orden-detalle": KEY("Compras", "Orden de Compra"),
+  "recepcion-compra": KEY("Compras", "Orden de Compra"),
   "nueva-orden-compra": KEY("Compras", "Orden de Compra"),
   "gestion-compra": KEY("Compras", "Compra"),
   "nueva-compra": KEY("Compras", "Compra"),

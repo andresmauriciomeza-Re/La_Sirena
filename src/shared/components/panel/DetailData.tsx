@@ -1,70 +1,64 @@
 import { useEffect, useId, type ReactNode } from "react";
+import { motion } from "motion/react";
 import { BotonAccion } from "@/shared/components/buttons/ActionButton";
 import { VentanaAccesible } from "@/shared/components/panel/ConfirmDialog";
 
-/** Ventana grande de «Ver detalle», encima del listado: cabecera con «Cerrar»,
- *  cuerpo en una o dos columnas y pie solo si hay acciones propias.
- *  Los hijos son `ColumnaDetalle`. */
+/** Ventana de «Ver detalle», encima del listado: cabecera con título y
+ *  «Cerrar», cuerpo en columnas (`.pn-ventana__col`) y pie solo si hay
+ *  acciones propias. A ≤820px ocupa la pantalla completa (panel.css). */
 export function VentanaDetalle({
-  titulo,
-  subtitulo,
-  antes,
-  insignia,
-  pie,
-  onCerrar,
-  unaColumna = false,
-  className = "",
-  children,
+  titulo, subtitulo, estado, icono, aviso, pie, onCerrar, ancho, unaColumna = false, className = "", children,
 }: {
   titulo: ReactNode;
   subtitulo?: ReactNode;
-  /** Avatar o dibujo a la izquierda del título. */
-  antes?: ReactNode;
-  /** Estado u otras etiquetas junto al título. */
-  insignia?: ReactNode;
+  /** Pastillas junto al título. */
+  estado?: ReactNode;
+  /** Foto o dibujo a la izquierda del título. */
+  icono?: ReactNode;
+  /** Aviso fijo a todo el ancho, entre la cabecera y el cuerpo. */
+  aviso?: ReactNode;
   pie?: ReactNode;
   onCerrar: () => void;
+  /** Ancho máximo en px; por defecto 1152. */
+  ancho?: number;
   unaColumna?: boolean;
   className?: string;
   children: ReactNode;
 }) {
   const idTitulo = useId();
-  // El listado de atrás no se desplaza: al cerrar está donde se dejó.
+
+  // El listado de atrás no se desplaza y conserva su posición.
   useEffect(() => {
     const previo = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previo;
-    };
+    return () => { document.body.style.overflow = previo; };
   }, []);
 
   return (
-    <VentanaAccesible onCerrar={onCerrar} etiquetadoPor={idTitulo} className="pn-ventana-fondo fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-      <div className={`pn-ventana-detalle bg-card rounded-2xl w-full max-w-[1152px] shadow-2xl border border-border max-h-[calc(100dvh-1.5rem)] flex flex-col ${className}`.trim()}>
+    <VentanaAccesible onCerrar={onCerrar} etiquetadoPor={idTitulo} className="pn-ventana-fondo fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm overflow-y-auto">
+      <motion.div initial={{ scale: .95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
+        exit={{ scale: .95, opacity: 0 }} transition={{ duration: .15 }}
+        className={`pn-ventana bg-card rounded-2xl w-full shadow-2xl border border-border flex flex-col ${className}`}
+        style={{ maxWidth: ancho }}>
         <div className="shrink-0 flex items-start justify-between gap-3 px-5 py-4 border-b border-border">
-          <div className="min-w-0 flex items-center gap-4">
-            {antes}
+          <div className="flex items-center gap-4 min-w-0">
+            {icono}
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <h2 id={idTitulo} className="pn-ventana-detalle__titulo">{titulo}</h2>
-                {insignia}
+                <h2 id={idTitulo} className="pn-ventana__titulo">{titulo}</h2>
+                {estado}
               </div>
-              {subtitulo && <p className="pn-ventana-detalle__subtitulo">{subtitulo}</p>}
+              {subtitulo && <p className="pn-ventana__subtitulo">{subtitulo}</p>}
             </div>
           </div>
-          <BotonAccion variante="normal" className="shrink-0" data-foco-inicial onClick={onCerrar}>Cerrar</BotonAccion>
+          <BotonAccion data-foco-inicial variante="normal" onClick={onCerrar}>Cerrar</BotonAccion>
         </div>
-        <div className={`pn-ventana-detalle__cuerpo${unaColumna ? "" : " pn-ventana-detalle__cuerpo--dos"}`}>
-          {children}
-        </div>
-        {pie && <div className="shrink-0 px-5 py-3 border-t border-border flex gap-3">{pie}</div>}
-      </div>
+        {aviso && <div className="pn-ventana__aviso">{aviso}</div>}
+        <div className={`pn-ventana__cuerpo${unaColumna ? " pn-ventana__cuerpo--una" : ""}`}>{children}</div>
+        {pie && <div className="shrink-0 px-5 py-3 border-t border-border flex flex-wrap gap-3">{pie}</div>}
+      </motion.div>
     </VentanaAccesible>
   );
-}
-
-export function ColumnaDetalle({ className = "", children }: { className?: string; children: ReactNode }) {
-  return <div className={`pn-ventana-detalle__col ${className}`.trim()}>{children}</div>;
 }
 
 /** Lista de datos en grilla: etiqueta pequeña arriba, valor en negrita. */

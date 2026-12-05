@@ -12,7 +12,7 @@ import { AvisoBanner } from "@/shared/components/panel/NoticeBanner";
 import { BotonAccion, BotonIcono } from "@/shared/components/buttons/ActionButton";
 import { BuscadorGrande } from "@/shared/components/panel/LargeSearch";
 import { CampoFormulario, Asterisco, LeyendaObligatorio } from "@/shared/components/panel/FormField";
-import { ColumnaDetalle, DatosDetalle, VentanaDetalle } from "@/shared/components/panel/DetailData";
+import { DatosDetalle, VentanaDetalle } from "@/shared/components/panel/DetailData";
 import { DialogoConfirmacion } from "@/shared/components/panel/ConfirmDialog";
 import { EncabezadoPagina } from "@/shared/components/panel/PageHeader";
 import { EstadoPill } from "@/shared/components/panel/StatusPill";
@@ -878,45 +878,45 @@ export function ProductosPerecederosScreen({ ventasSugeridas, insumos, productos
       {viewItem && (
         <VentanaDetalle
           onCerrar={() => setViewItem(null)}
-          titulo={<>Reporte N.° {viewItem.id} · {viewItem.nombre}</>}
-          insignia={<EstadoPill tono={viewItem.estado === "Pendiente" ? "ambar" : "verde"}>{viewItem.estado === "Pendiente" ? "Falta completar" : "Cerrado"}</EstadoPill>}
+          titulo={`Reporte N.° ${viewItem.id} · ${viewItem.nombre}`}
+          estado={<EstadoPill tono={viewItem.estado === "Pendiente" ? "ambar" : "verde"}>{viewItem.estado === "Pendiente" ? "Falta completar" : "Cerrado"}</EstadoPill>}
           subtitulo={<>{ORIGEN_TXT[viewItem.tipo]} · {origenPill(viewItem)} · {fechaCorta(viewItem.fechaRegistro)}</>}
         >
-          <ColumnaDetalle>
-                <SeccionFormulario titulo="Qué pasó">
-                  <DatosDetalle datos={[
-                    { etiqueta: "De dónde viene", valor: ORIGEN_TXT[viewItem.tipo] },
-                    { etiqueta: "Producto", valor: viewItem.nombre },
-                    { etiqueta: "Cantidad", valor: textoCantidad(viewItem) },
-                    { etiqueta: "Motivo", valor: viewItem.tipoNoConformidad },
-                    { etiqueta: "Registrado", valor: fechaCorta(viewItem.fechaRegistro) },
-                    { etiqueta: "Pedido u orden", valor: viewItem.ventaRef ? `Pedido #${viewItem.ventaRef}` : viewItem.ordenRef ?? "—" },
-                    { etiqueta: "Responsable", valor: viewItem.responsable || "—" },
-                  ]} />
-                  <div className="pn-dialogo__caja" style={{ marginTop: "1rem", marginBottom: 0 }}>
-                    <strong>Lo que se contó:</strong>
-                    {viewItem.descripcionProblema || "Sin descripción"}
-                  </div>
-                </SeccionFormulario>
-          </ColumnaDetalle>
-          <ColumnaDetalle>
-                <SeccionFormulario titulo="Cómo se solucionó">
-                  {viewItem.estado === "Pendiente" ? (
-                    <p className="pn-seccion__ayuda" style={{ margin: 0 }}>Pendiente: todavía falta escribir qué se hizo.</p>
-                  ) : (
-                    <DatosDetalle datos={[
-                      { etiqueta: "Solución", valor: SOLUCION_TXT[viewItem.tipoSolucion ?? ""] ?? (viewItem.tipoSolucion || "—") },
-                      { etiqueta: "Qué se hizo", valor: viewItem.solucion || "—" },
-                      { etiqueta: "Cerrado", valor: viewItem.fechaCierre ? fechaCorta(viewItem.fechaCierre) : "—" },
-                    ]} />
-                  )}
-                </SeccionFormulario>
-                <SeccionFormulario titulo="Foto">
-                  {viewItem.evidencia
-                    ? <img src={viewItem.evidencia} alt="Foto del reporte" style={{ maxWidth: "100%", maxHeight: "16rem", borderRadius: "1rem", border: "2px solid var(--borde-suave)" }} />
-                    : <p className="pn-seccion__ayuda" style={{ margin: 0 }}>Sin foto</p>}
-                </SeccionFormulario>
-          </ColumnaDetalle>
+          <div className="pn-ventana__col">
+            <SeccionFormulario titulo="Qué pasó">
+              <DatosDetalle datos={[
+                { etiqueta: "De dónde viene", valor: ORIGEN_TXT[viewItem.tipo] },
+                { etiqueta: "Producto", valor: viewItem.nombre },
+                { etiqueta: "Cantidad", valor: textoCantidad(viewItem) },
+                { etiqueta: "Motivo", valor: viewItem.tipoNoConformidad },
+                { etiqueta: "Registrado", valor: fechaCorta(viewItem.fechaRegistro) },
+                { etiqueta: "Pedido u orden", valor: viewItem.ventaRef ? `Pedido #${viewItem.ventaRef}` : viewItem.ordenRef ?? "—" },
+                { etiqueta: "Responsable", valor: viewItem.responsable || "—" },
+              ]} />
+              <div className="pn-dialogo__caja" style={{ marginTop: "1rem", marginBottom: 0 }}>
+                <strong>Lo que se contó:</strong>
+                {viewItem.descripcionProblema || "Sin descripción"}
+              </div>
+            </SeccionFormulario>
+          </div>
+          <div className="pn-ventana__col">
+            <SeccionFormulario titulo="Cómo se solucionó">
+              {viewItem.estado === "Pendiente" ? (
+                <p className="pn-seccion__ayuda" style={{ margin: 0 }}>Pendiente: todavía falta escribir qué se hizo.</p>
+              ) : (
+                <DatosDetalle datos={[
+                  { etiqueta: "Solución", valor: SOLUCION_TXT[viewItem.tipoSolucion ?? ""] ?? (viewItem.tipoSolucion || "—") },
+                  { etiqueta: "Qué se hizo", valor: viewItem.solucion || "—" },
+                  { etiqueta: "Cerrado", valor: viewItem.fechaCierre ? fechaCorta(viewItem.fechaCierre) : "—" },
+                ]} />
+              )}
+            </SeccionFormulario>
+            <SeccionFormulario titulo="Foto">
+              {viewItem.evidencia
+                ? <img src={viewItem.evidencia} alt="Foto del reporte" style={{ maxWidth: "100%", maxHeight: "16rem", borderRadius: "1rem", border: "2px solid var(--borde-suave)" }} />
+                : <p className="pn-seccion__ayuda" style={{ margin: 0 }}>Sin foto</p>}
+            </SeccionFormulario>
+          </div>
         </VentanaDetalle>
       )}
 

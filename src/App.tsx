@@ -2425,8 +2425,7 @@ function AppContent() {
           )}
           <AnimatePresence mode="wait">
             <m.div
-              // El detalle de una orden de compra es una ventana sobre su
-              // listado: no es otra pantalla y no se vuelve a montar.
+              // El detalle de orden comparte clave con su listado para no remontarlo.
               key={screen === "orden-detalle" ? "orden-compra" : screen}
               className="h-full"
               initial={primeraPantallaRef.current ? false : { opacity: 0, y: 8 }}
@@ -2661,6 +2660,7 @@ function AppContent() {
                       onInventarioCambiado={() => void recargarInventarioCpn()}
                     />
                   )}
+                  {/* «Ver detalle» es una ventana encima: el listado sigue montado. */}
                   {(screen === "orden-compra" ||
                     (screen === "orden-detalle" && puedeVerPantallaPanel("orden-compra"))) && (
                     <OrdenCompraScreen
@@ -2708,6 +2708,8 @@ function AppContent() {
                       page={ordenCompraPage}
                       setPage={setOrdenCompraPage}
                       onVerDetalle={(orden) => {
+                        // Con «atrás» se cierra la ventana y el listado queda donde estaba.
+                        scrollPorPantalla.current["orden-compra"] = window.scrollY;
                         setOrdenDetalle(orden);
                         setScreen("orden-detalle");
                       }}
