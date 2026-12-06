@@ -1,8 +1,7 @@
 import { HojaListado, TextoRecortado } from "@/shared/components/panel/RowCard";
-import { ArrowLeft as IconoVolver, Download as IconoBajar, Plus as IconoMas, ShoppingCart as IconoCarro } from "lucide-react";
+import { Download as IconoBajar, Plus as IconoMas, ShoppingCart as IconoCarro } from "lucide-react";
 import { AvisoBanner } from "@/shared/components/panel/NoticeBanner";
 import { BotonAccion, BotonIcono } from "@/shared/components/buttons/ActionButton";
-import { DatosDetalle, Historial } from "@/shared/components/panel/DetailData";
 import { OpcionesBotones } from "@/shared/components/buttons/OptionButtons";
 import { SeccionFormulario } from "@/shared/components/panel/FormSection";
 import { BuscadorGrande } from "@/shared/components/panel/LargeSearch";
@@ -42,10 +41,10 @@ import { useSubirArchivo } from "@/shared/hooks/useFileUpload";
 import { ESTADOS_ANULABLES } from "@/features/sales/services/saleStatuses";
 import { useSales } from "@/features/sales/hooks/useSales";
 import { type Venta, type VentaStatus, type DetalleProd, type MetodoPago, type ComprobanteVenta, type MotivoRechazo, METODO_PAGO_ADMIN } from "@/features/sales/utils/sales";
-import { etiquetaEstadoVenta, VENTA_STATUS_LABEL } from "@/features/sales/utils/sales";
+import { etiquetaEstadoVenta } from "@/features/sales/utils/sales";
 import { ConfirmModal } from "@/features/sales/components/ConfirmModal";
 import { CampoComprobante } from "@/features/sales/components/ReceiptField";
-import { PagoPill } from "@/features/sales/components/PaymentPill";
+import { ComprobanteDetalle, DetalleVenta } from "@/features/sales/components/SaleDetail";
 import { VentanaAccesible } from "@/shared/components/panel/ConfirmDialog";
 import { Asterisco, CampoFormulario, TextoError } from "@/shared/components/panel/FormField";
 
@@ -79,6 +78,9 @@ const esPizzaVenta = (producto: { category?: string; tamaño?: string }) =>
   producto.tamaño === "Mediana" ||
   producto.tamaño === "Grande" ||
   producto.category?.toLowerCase().includes("pizza") === true;
+
+const permiteFactura = (venta: Venta) =>
+  !["Por verificar", "En espera", "Anulado", "Devolucion"].includes(venta.estado);
 
 // ─────────────────────────── VENTAS TYPES & DATA ───────────────────────────
 
@@ -1297,6 +1299,9 @@ export function VentasScreen({
   const { search, setSearch, estadoFiltro, setEstadoFiltro, page, setPage, filtered, paged } = useSales(pedidos);
   const [showCreate, setShowCreate] = useState(false);
   const [detailItem, setDetailItem] = useState<Venta | null>(null);
+  const [modoDetalle, setModoDetalle] = useState<"consulta" | "verificacion">("consulta");
+  const listaRef = useRef<HTMLDivElement>(null);
+  const regresoDetalle = useRef<{ scroll: number; foco: HTMLElement | null } | null>(null);
   // ── Verificación de pago ──
   // Motivo elegido en el modal de rechazo (vacío = ninguno todavía).
   const [motivoSel, setMotivoSel] = useState<MotivoRechazoOpcion | "">("");
@@ -1314,6 +1319,7 @@ export function VentasScreen({
   const versionPagos = useRef(0);
   const detalleId = detailItem?.id;
   const enVerificacion = detailItem?.estado === "Por verificar" || detailItem?.estado === "En espera";
+  const revisarPago = modoDetalle === "verificacion" && enVerificacion;
   const falta = resumenPagos?.falta;
   const puedePedirFaltante = canEdit && !operacionPago && !errorPagos && enVerificacion && falta !== undefined && falta > 0;
   const puedeAceptarPago = canEdit && !operacionPago && !errorPagos && enVerificacion && resumenPagos?.falta === 0;
@@ -1468,16 +1474,29 @@ export function VentasScreen({
     setMontosPago({});
   };
 
-  const abrirDetalle = (v: Venta) => {
+  const abrirDetalle = (v: Venta, modo: typeof modoDetalle = "consulta") => {
     if (operacionPagoRef.current) return;
+    if (!regresoDetalle.current) {
+      const foco = document.activeElement;
+      regresoDetalle.current = { scroll: window.scrollY, foco: foco instanceof HTMLElement ? foco : null };
+    }
     resetVerificacion();
+    setModoDetalle(modo);
     setDetailItem(v);
   };
   useEffect(() => {
     if (!pedidoInicial || operacionPagoRef.current) return;
-    abrirDetalle(pedidoInicial);
+    abrirDetalle(pedidoInicial, esperandoGloria(pedidoInicial) ? "verificacion" : "consulta");
     onPedidoInicialAbierto?.();
   }, [pedidoInicial, onPedidoInicialAbierto, operacionPago]);
+  useLayoutEffect(() => {
+    if (detalleId || !regresoDetalle.current) return;
+    const { scroll, foco } = regresoDetalle.current;
+    regresoDetalle.current = null;
+    const destino = foco?.isConnected && listaRef.current?.contains(foco) ? foco : listaRef.current;
+    destino?.focus({ preventScroll: true });
+    window.scrollTo({ top: scroll, behavior: "instant" });
+  }, [detalleId]);
   const cerrarDetalle = () => {
     if (operacionPagoRef.current) return;
     resetVerificacion();
@@ -1792,7 +1811,7 @@ export function VentasScreen({
     <div className="flex flex-wrap items-center gap-1.5">
                         {(p.estado === "Por verificar" || p.estado === "En espera") && (
                           <button
-                            onClick={() => abrirDetalle(p)}
+                            onClick={() => abrirDetalle(p, "verificacion")}
                             title="Verificar pago"
                             className="flex items-center gap-1 px-2.5 py-1.5 max-md:min-h-11 rounded-lg border border-border text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer text-xs font-semibold"
                           >
@@ -1856,7 +1875,7 @@ export function VentasScreen({
                           </button>
                         )}
                         {/* Acciones de factura. */}
-                        {!["Por verificar", "En espera", "Anulado", "Devolucion"].includes(p.estado) && (
+                        {permiteFactura(p) && (
                           <button
                             onClick={() => setFacturaVenta(p)}
                             title="Imprimir factura"
@@ -1898,7 +1917,7 @@ export function VentasScreen({
   const esperandoGloria = (p: Venta) => p.estado === "Por verificar" || p.estado === "En espera";
   /** Paso principal del flujo de la fila. «Imprimir factura» va aparte, tras «Ver». */
   const botonPrincipalVenta = (p: Venta) => {
-    if (esperandoGloria(p)) return <BotonIcono accion="revisar" texto="revisarPago" onClick={() => abrirDetalle(p)} />;
+    if (esperandoGloria(p)) return <BotonIcono accion="revisar" texto="revisarPago" onClick={() => abrirDetalle(p, "verificacion")} />;
     if (canEdit && p.estado === "Por entregar") {
       return p.ventaLocal && p.finVentaLocalMs != null && (p.estadoOrden === "En proceso" || !p.estadoOrden) ? (
         <BotonIcono accion="listo" texto="marcarListo" deshabilitado={marcandoLista} onClick={() => setVentaLista(p)} />
@@ -1938,27 +1957,8 @@ export function VentasScreen({
     Anulado: "No se hizo: se anuló o no se aceptó el pago.",
   };
 
-  return (
-    <div className="pn-contenido">
-      <DialogoConfirmacion
-        abierto={!!ventaLista}
-        onCambiarAbierto={(a) => { if (!a && !marcandoLista) setVentaLista(null); }}
-        titulo={`¿El pedido #${ventaLista?.id ?? ""} ya está listo?`}
-        queVaAPasar={["La cocina lo da por terminado", "Queda listo para entregar al cliente"]}
-        textoSeguro="No, todavía no"
-        textoAccion={marcandoLista ? "Guardando…" : "Sí, ya está listo"}
-        onConfirmar={() => void confirmarVentaLista()}
-      />
-      <DialogoConfirmacion
-        abierto={!!ventaAdelantar}
-        onCambiarAbierto={(a) => { if (!a && !adelantando) setVentaAdelantar(null); }}
-        titulo={`¿${ventaAdelantar?.usuario ?? "El cliente"} ya recogió el pedido #${ventaAdelantar?.id ?? ""}?`}
-        queVaAPasar={["La venta queda cerrada como completada", "Si la cocina ya lo terminó, se cierra sin esperar el tiempo"]}
-        textoSeguro="No, volver"
-        textoAccion={adelantando ? "Guardando…" : "Sí, ya lo recogió"}
-        onConfirmar={() => void confirmarAdelanto()}
-      />
-
+  const listado = (
+    <div className="pn-contenido" hidden={!!detailItem} ref={listaRef} tabIndex={-1}>
       <EncabezadoPagina
         titulo="Ventas"
         descripcion="Los pedidos de la página y las ventas del local. Los más nuevos van primero"
@@ -2058,7 +2058,7 @@ export function VentasScreen({
                 <div className="pn-acciones-icono">
                   {botonPrincipalVenta(p)}
                   <BotonIcono accion="ver" texto="verPedido" onClick={() => abrirDetalle(p)} />
-                  {!["Por verificar", "En espera", "Anulado", "Devolucion"].includes(p.estado) && (
+                  {permiteFactura(p) && (
                     <BotonIcono accion="imprimir" texto="imprimirFactura" onClick={() => abrirTirilla(p)} />
                   )}
                   {canEdit && p.estado === "Completado" && (
@@ -2080,332 +2080,217 @@ export function VentasScreen({
           ))
         )}
       </HojaListado>
+    </div>
+  );
 
-      {/* ── Ver detalle — pantalla completa ── */}
-      <AnimatePresence>
-        {detailItem && (
-          <motion.div
-            initial={{ opacity: 0, x: 24 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 24 }}
-            transition={{ duration: 0.18 }}
-            className="fixed inset-0 z-40 bg-background overflow-y-auto"
-          >
-            {/* Sin `onCerrar`: Escape no cierra, para no perder lo escrito. */}
-            <VentanaAccesible className="pn-vdet">
-              {(() => {
-                const items = detailItem.detalle ?? [];
-                const comps = enVerificacion ? [] : comprobantesDe(detailItem);
-                const pagos = resumenPagos?.pagos ?? [];
-                // Solo presentación: qué paso se ve como principal. Quién se habilita no cambia.
-                const montoRevisado = pagos.some((p) => p.monto_confirmado != null)
-                  && !pagos.some((p) => p.monto_confirmado == null && p.estado !== "Rechazado");
+  return (
+    <>
+      <DialogoConfirmacion
+        abierto={!!ventaLista}
+        onCambiarAbierto={(a) => { if (!a && !marcandoLista) setVentaLista(null); }}
+        titulo={`¿El pedido #${ventaLista?.id ?? ""} ya está listo?`}
+        queVaAPasar={["La cocina lo da por terminado", "Queda listo para entregar al cliente"]}
+        textoSeguro="No, todavía no"
+        textoAccion={marcandoLista ? "Guardando…" : "Sí, ya está listo"}
+        onConfirmar={() => void confirmarVentaLista()}
+      />
+      <DialogoConfirmacion
+        abierto={!!ventaAdelantar}
+        onCambiarAbierto={(a) => { if (!a && !adelantando) setVentaAdelantar(null); }}
+        titulo={`¿${ventaAdelantar?.usuario ?? "El cliente"} ya recogió el pedido #${ventaAdelantar?.id ?? ""}?`}
+        queVaAPasar={["La venta queda cerrada como completada", "Si la cocina ya lo terminó, se cierra sin esperar el tiempo"]}
+        textoSeguro="No, volver"
+        textoAccion={adelantando ? "Guardando…" : "Sí, ya lo recogió"}
+        onConfirmar={() => void confirmarAdelanto()}
+      />
 
-                const productos = (
-                  <section className="pn-seccion pn-vdet__productos">
-                    <h2>Lo que pidió</h2>
-                    {items.length > 0 ? (
-                      <>
-                        <div className="pn-vdet__scroll" tabIndex={0} role="region" aria-label="Lo que pidió">
-                          <table className="pn-vdet__tabla">
-                            <thead>
-                              <tr><th>Producto</th><th>Cantidad</th><th>Precio unitario</th><th>Subtotal</th></tr>
-                            </thead>
-                            <tbody>
-                              {items.map((d, i) => (
-                                <tr key={i}>
-                                  <td>
-                                    <strong>{d.nombre}</strong>
-                                    {esPizzaVenta({ tamaño: d.tamaño }) && <span>{d.tamaño}</span>}
-                                  </td>
-                                  <td>
-                                    {esPizzaVenta({ tamaño: d.tamaño })
-                                      ? `${d.cantidad} ${d.cantidad === 1 ? "porción" : "porciones"}`
-                                      : d.cantidad}
-                                  </td>
-                                  <td>{fmtCOP(d.precio)}</td>
-                                  <td>{fmtCOP(d.precio * d.cantidad)}</td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                        <p className="pn-vdet__total">
-                          Total: {fmtCOP(items.reduce((s, d) => s + d.precio * d.cantidad, 0))}
-                        </p>
-                      </>
-                    ) : (
-                      <p className="pn-seccion__ayuda" style={{ margin: 0 }}>{detailItem.productos}</p>
-                    )}
-                  </section>
-                );
+      {listado}
 
-                const datos = (
-                  <>
-                    <SeccionFormulario plano titulo="Datos del pedido">
-                      <DatosDetalle datos={[
-                        { etiqueta: "Cliente", valor: detailItem.usuario },
-                        ...(detailItem.documento ? [{ etiqueta: "Documento", valor: detailItem.documento }] : []),
-                        { etiqueta: "Fecha del pedido", valor: detailItem.fecha },
-                        ...(detailItem.horaRecogida ? [{ etiqueta: "Recoge", valor: formatearHora(detailItem.horaRecogida) }] : []),
-                        { etiqueta: "Pagó con", valor: detailItem.metodoPago ? <PagoPill metodo={detailItem.metodoPago} /> : "No registrado" },
-                      ]} />
-                    </SeccionFormulario>
+      {detailItem && (() => {
+        const comprobantes = enVerificacion ? [] : comprobantesDe(detailItem);
+        const pagos = resumenPagos?.pagos ?? [];
+        // Solo determina qué acción se destaca visualmente.
+        const montoRevisado = pagos.some((p) => p.monto_confirmado != null)
+          && !pagos.some((p) => p.monto_confirmado == null && p.estado !== "Rechazado");
 
-                    {detailItem.historial && detailItem.historial.length > 0 && (
-                      <SeccionFormulario plano titulo="Cómo fue el pedido">
-                        <Historial
-                          pasos={detailItem.historial.map((h, i, lista) => ({
-                            titulo: VENTA_STATUS_LABEL[h.estado],
-                            hora: formatearHora(h.hora),
-                            hecho: i <= lista.length - 1,
-                          }))}
-                        />
-                      </SeccionFormulario>
-                    )}
-                  </>
-                );
+        /* Anulado: quién la anuló, el motivo, el valor a devolver y el
+           comprobante si lo hay. Un rechazo de verificación no tiene
+           `montoReembolso`, así que conserva su rótulo. */
+        const anulado = detailItem.estado === "Anulado" && (() => {
+          const esAnulacion = detailItem.montoReembolso !== undefined;
+          const comprobante = detailItem.comprobanteAnulacion ?? detailItem.comprobanteDevolucion;
+          const titulo = detailItem.anuladoPor === "Cliente"
+            ? "Cancelado por el cliente"
+            : esAnulacion
+              ? "Venta anulada"
+              : "Pago rechazado";
+          return (
+            <section className="pn-seccion pn-vdet__anulado">
+              <h2 className="flex items-center gap-2">
+                <ShieldX className="w-4 h-4 shrink-0" aria-hidden="true" />
+                {titulo}
+              </h2>
+              {detailItem.anuladoPor && (
+                <p className="pn-vdet__nota">
+                  Anulada por <strong>{detailItem.anuladoPor}</strong>
+                </p>
+              )}
+              <p className="pn-vdet__nota">Motivo <strong>{etiquetaMotivoRechazo(detailItem.motivoRechazo)}</strong></p>
+              {esAnulacion && (
+                <p className="pn-vdet__nota">Valor a devolver <strong>{fmtCOP(detailItem.montoReembolso ?? 0)}</strong></p>
+              )}
+              {comprobante && (
+                <div className="pn-vdet__devolucion">
+                  <strong>Comprobante de devolución</strong>
+                  <ComprobanteDetalle url={comprobante} etiqueta="Comprobante de devolución" onAmpliar={setVisorSrc} />
+                </div>
+              )}
+            </section>
+          );
+        })();
 
-                // Comprobante(s) ya revisados: si hay más de uno (pago inicial +
-                // dinero faltante), se muestran rotulados. Sin ninguno no hay panel.
-                const etiquetas = ["Comprobante 1 — Pago inicial", "Comprobante 2 — Dinero faltante"];
-                const comprobantes = comps.length > 0 && (
-                  <section className="pn-seccion">
-                    <h2>Pagos · comprobante</h2>
-                    <div className="pn-vdet__miniaturas">
-                      {comps.map((c, i) => (
-                        <div key={i}>
-                          {comps.length > 1 && (
-                            <p className="pn-vdet__nota">
-                              <strong>{etiquetas[i] ?? `Comprobante ${i + 1}`}</strong>
-                              {(c.fecha || c.hora) && ` · ${formatearFechaHora(c.fecha, c.hora)}`}
-                            </p>
-                          )}
-                          {esComprobantePdf(c.url) ? (
-                            <BotonAccion href={c.url} target="_blank" rel="noopener noreferrer" icono={FileText}>Abrir comprobante (PDF)</BotonAccion>
-                          ) : (
-                            <button type="button" onClick={() => setVisorSrc(c.url)} title="Ampliar comprobante" className="pn-vdet__foto">
-                              <img src={c.url} alt="Comprobante" />
-                              <span>Clic para ampliar</span>
-                            </button>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </section>
-                );
-
-                /* Anulado: quién la anuló, el motivo, el valor a devolver y el
-                   comprobante si lo hay. Un rechazo de verificación no tiene
-                   `montoReembolso`, así que conserva su rótulo. */
-                const anulado = detailItem.estado === "Anulado" && (() => {
-                    const esAnulacion = detailItem.montoReembolso !== undefined;
-                    const comprobante = detailItem.comprobanteAnulacion ?? detailItem.comprobanteDevolucion;
-                    const titulo = detailItem.anuladoPor === "Cliente"
-                      ? "Cancelado por el cliente"
-                      : esAnulacion
-                        ? "Venta anulada"
-                        : "Pago rechazado";
-                    return (
-                      <div className="bg-red-50 border border-red-200 rounded-2xl p-5">
-                        <div className="flex items-center gap-2 mb-2">
-                          <ShieldX className="w-4 h-4 text-red-600 shrink-0" />
-                          <p className="text-sm font-semibold text-red-900">{titulo}</p>
-                        </div>
-                        {detailItem.anuladoPor && (
-                          <p className="text-sm text-red-800 mb-1">
-                            Anulada por:{" "}
-                            <span className="font-semibold">{detailItem.anuladoPor}</span>
-                          </p>
-                        )}
-                        <p className="text-sm text-red-800 mb-1">
-                          Motivo:{" "}
-                          <span className="font-semibold">
-                            {etiquetaMotivoRechazo(detailItem.motivoRechazo)}
-                          </span>
-                        </p>
-                        {esAnulacion && (
-                          <p className="text-sm text-red-800 mb-1">
-                            Valor a devolver:{" "}
-                            <span className="font-bold" style={{ fontFamily: MONO }}>
-                              {fmtCOP(detailItem.montoReembolso ?? 0)}
-                            </span>
-                          </p>
-                        )}
-                        {comprobante && (
-                          <div className="mt-3">
-                            <p className="text-[0.6875rem] font-semibold text-red-800 mb-1">Comprobante de devolución</p>
-                            {esComprobantePdf(comprobante) ? (
-                              <a
-                                href={comprobante}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="flex items-center gap-2 rounded-xl border border-red-200 bg-white px-3 py-2.5 text-sm font-semibold text-red-700 hover:border-red-400 transition-colors"
-                              >
-                                <FileText className="w-4 h-4 shrink-0" /> Abrir comprobante (PDF)
-                              </a>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => setVisorSrc(comprobante)}
-                                title="Ampliar comprobante de devolución"
-                                className="block w-full rounded-xl overflow-hidden border border-red-200 bg-white cursor-zoom-in hover:border-red-400 transition-colors"
-                              >
-                                <img src={comprobante} alt="Comprobante de devolución" className="w-full object-contain max-h-56" />
-                                <span className="block text-[0.6875rem] text-red-700 py-1">Clic para ampliar</span>
-                              </button>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })();
-
-                const monto$ = (n: number | undefined) => (n === undefined ? "—" : fmtPago(n));
-                const panelPago = (
-                  <section className="pn-seccion pn-vdet__pago">
-                    <h2>Paso 1 · ¿Cuánta plata llegó?</h2>
-                    <dl className="pn-vdet__cuentas" aria-live="polite">
-                      <div><dt>Total del pedido</dt><dd>{fmtPago(resumenPagos?.total ?? detailItem.total)}</dd></div>
-                      <div><dt>Llegó</dt><dd>{monto$(resumenPagos?.recibido)}</dd></div>
-                      <div data-falta={falta !== undefined && falta > 0}><dt>Falta</dt><dd>{monto$(resumenPagos?.falta)}</dd></div>
-                    </dl>
-                    {resumenPagos && resumenPagos.en_revision > 0 && (
-                      <p className="pn-campo__ayuda">Hay {fmtPago(resumenPagos.en_revision)} en revisión: confirma abajo cuánto llegó en cada comprobante.</p>
-                    )}
-                    {errorPagos ? (
-                      <p role="alert" className="pn-campo__error"><span>No se pudo actualizar el resumen de pagos. Intenta de nuevo en un momento.</span></p>
-                    ) : !resumenPagos && <p role="status" className="pn-nota" style={{ margin: "0.75rem 0 0" }}>Cargando los pagos…</p>}
-                    {resumenPagos?.pagos.length === 0 && <p className="pn-nota" style={{ margin: "0.75rem 0 0" }}>Todavía no hay comprobantes.</p>}
-                    <div className={pagos.length > 1 ? "pn-vdet__pagos pn-vdet__pagos--varios" : "pn-vdet__pagos"}>
-                      {pagos.map((pago) => {
-                        const valor = montosPago[pago.id_pago] ?? String(pago.monto_declarado ?? "");
-                        const monto = Number(valor);
-                        const puedeConfirmar = Number.isSafeInteger(monto) && monto > 0;
-                        const idCampo = `monto-pago-${pago.id_pago}`;
-                        return (
-                          <article key={pago.id_pago} className="pn-vdet__comprobante">
-                            {pago.comprobante && !esComprobantePdf(pago.comprobante) && (
-                              <button type="button" onClick={() => setVisorSrc(pago.comprobante)} className="pn-vdet__foto">
-                                <img src={pago.comprobante} alt="Comprobante" />
-                                <span>Ver el comprobante más grande</span>
-                              </button>
-                            )}
-                            <div className="pn-vdet__datos-pago">
-                              <p><strong>{formatearFechaHora(pago.fecha)}</strong></p>
-                              {pago.comprobante && esComprobantePdf(pago.comprobante) && (
-                                <div><BotonAccion href={pago.comprobante} target="_blank" rel="noreferrer">Abrir el comprobante (PDF)</BotonAccion></div>
-                              )}
-                              <p>Dijo que pagó: <strong>{pago.monto_declarado == null ? "no dijo cuánto" : fmtPago(pago.monto_declarado)}</strong></p>
-                              <p>Tú confirmaste: <strong>{pago.monto_confirmado == null ? "todavía nada" : fmtPago(pago.monto_confirmado)}</strong></p>
-                              {canEdit && pago.monto_confirmado == null && pago.estado !== "Rechazado" && (
-                                <div className="pn-campo">
-                                  <label className="pn-etiqueta" htmlFor={idCampo}>¿Cuánto llegó en este comprobante?<Asterisco /></label>
-                                  <div className="pn-vdet__confirmar">
-                                    <span className="pn-vdet__monto">
-                                      <span aria-hidden="true">$</span>
-                                      <input
-                                        id={idCampo}
-                                        aria-required="true"
-                                        type="text"
-                                        inputMode="numeric"
-                                        value={valor}
-                                        disabled={operacionPago}
-                                        onChange={(e) => {
-                                          const entrada = e.target.value.replace(/\D/g, "");
-                                          setMontosPago((actuales) => ({ ...actuales, [pago.id_pago]: entrada }));
-                                        }}
-                                      />
-                                    </span>
-                                    <BotonAccion
-                                      variante="principal"
-                                      disabled={!puedeConfirmar || operacionPago || errorPagos}
-                                      onClick={() => void confirmarMonto(detailItem.id, pago.id_pago, monto)}
-                                    >
-                                      Confirmar monto
-                                    </BotonAccion>
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-                          </article>
-                        );
-                      })}
-                    </div>
-
-                    <div className="pn-vdet__paso2">
-                      <h2>Paso 2 · ¿Qué hacemos?</h2>
-                      <div className="pn-vdet__acciones">
-                        <div>
-                          <BotonAccion
-                            variante={puedePedirFaltante && montoRevisado ? "principal" : "normal"}
-                            disabled={!puedePedirFaltante}
-                            onClick={() => setModalFaltante(true)}
-                          >
-                            {falta !== undefined && falta > 0 ? `Pedirle los ${fmtPago(falta)} que faltan` : "Pedirle lo que falta"}
-                          </BotonAccion>
-                          <p className="pn-campo__ayuda">Le llega un correo. El pedido queda esperando.</p>
-                        </div>
-                        <div>
-                          <BotonAccion
-                            variante={puedeAceptarPago ? "bien" : "normal"}
-                            disabled={!puedeAceptarPago}
-                            onClick={() => setConfirmVerif("aprobar")}
-                          >
-                            Aceptar el pago y mandarlo a la cocina
-                          </BotonAccion>
-                          <p className="pn-campo__ayuda">
-                            {puedeAceptarPago
-                              ? "La cocina empieza a preparar el pedido."
-                              : "Se activa cuando la plata que llegó cubre todo el pedido."}
-                          </p>
-                        </div>
-                        <div className="pn-vdet__rechazar">
-                          <BotonAccion
-                            variante="peligro"
-                            disabled={!canEdit || operacionPago}
-                            onClick={() => setConfirmVerif("rechazar")}
-                          >
-                            Rechazar el pago
-                          </BotonAccion>
-                          <p className="pn-campo__ayuda">Si el comprobante es falso o no es de este pedido.</p>
-                        </div>
-                      </div>
-                    </div>
-                  </section>
-                );
-
+        const comprobantesRevisados = comprobantes.length > 0 && (
+          <section className="pn-seccion">
+            <h2>Comprobantes de pago</h2>
+            <div className="pn-vdet__miniaturas">
+              {comprobantes.map((comprobante, i) => {
+                const etiqueta = ["Comprobante 1 · Pago inicial", "Comprobante 2 · Dinero faltante"][i] ?? "Comprobante " + (i + 1);
                 return (
-                  <>
-                    <header className="pn-vdet__cab">
-                      <BotonAccion data-foco-inicial icono={IconoVolver} onClick={cerrarDetalle}>Volver a la lista</BotonAccion>
-                      <h1>Pedido #{detailItem.id} · {detailItem.usuario}</h1>
-                      <p>{detailItem.ventaLocal ? "Venta del local" : "Pedido de la página"} · {detailItem.fecha}</p>
-                      {detailItem.ventaLocal && detailItem.estado === "Por entregar" && detailItem.finVentaLocalMs != null && (
-                        <p className="tabular-nums">⏱ {tiempoRestante(detailItem.finVentaLocalMs, ahora)}</p>
-                      )}
-                      <EstadoPill tono={TONO_VENTA[detailItem.estado]}>{etiquetaEstadoVenta(detailItem)}</EstadoPill>
-                    </header>
-
-                    {enVerificacion ? (
-                      /* El pago va primero en una columna; desde 1024px, a la derecha. */
-                      <div className="pn-vdet__cuerpo pn-vdet__cuerpo--pago">
-                        <div className="pn-vdet__col pn-vdet__col--pago">{panelPago}</div>
-                        <div className="pn-vdet__col pn-vdet__col--pedido">{productos}{datos}</div>
-                      </div>
-                    ) : (
-                      <div className="pn-vdet__cuerpo">
-                        <div className="pn-vdet__col">{productos}</div>
-                        <div className="pn-vdet__col">{anulado}{comprobantes}{datos}</div>
-                      </div>
+                  <div key={i}>
+                    {comprobantes.length > 1 && (
+                      <p className="pn-vdet__nota">
+                        <strong>{etiqueta}</strong>
+                        {(comprobante.fecha || comprobante.hora) && " · " + formatearFechaHora(comprobante.fecha, comprobante.hora)}
+                      </p>
                     )}
-                  </>
+                    <ComprobanteDetalle url={comprobante.url} etiqueta={comprobantes.length > 1 ? etiqueta : undefined} onAmpliar={setVisorSrc} />
+                  </div>
                 );
-              })()}
-            </VentanaAccesible>
-          </motion.div>
-        )}
-      </AnimatePresence>
+              })}
+            </div>
+          </section>
+        );
+
+        const comprobantesPendientes = (
+          <section className="pn-seccion pn-vdet__pago">
+            <h2>Comprobantes de pago</h2>
+            {resumenPagos && resumenPagos.en_revision > 0 && (
+              <p className="pn-campo__ayuda">Hay {fmtPago(resumenPagos.en_revision)} en revisión.{revisarPago && " Confirma cuánto llegó en cada comprobante."}</p>
+            )}
+            {errorPagos ? (
+              <p role="alert" className="pn-campo__error"><span>No se pudo actualizar el resumen de pagos. Intenta de nuevo en un momento.</span></p>
+            ) : !resumenPagos && <p role="status" className="pn-vdet__nota">Cargando los pagos…</p>}
+            {resumenPagos?.pagos.length === 0 && <p className="pn-vdet__nota">Todavía no hay comprobantes.</p>}
+            <div className="pn-vdet__pagos">
+              {pagos.map((pago) => {
+                const valor = montosPago[pago.id_pago] ?? String(pago.monto_declarado ?? "");
+                const monto = Number(valor);
+                const puedeConfirmar = Number.isSafeInteger(monto) && monto > 0;
+                const idCampo = `monto-pago-${pago.id_pago}`;
+                return (
+                  <article key={pago.id_pago} className="pn-vdet__comprobante">
+                    {pago.comprobante && !esComprobantePdf(pago.comprobante) && (
+                      <ComprobanteDetalle url={pago.comprobante} onAmpliar={setVisorSrc} />
+                    )}
+                    <div className="pn-vdet__datos-pago">
+                      <p><strong>{formatearFechaHora(pago.fecha)}</strong></p>
+                      {pago.comprobante && esComprobantePdf(pago.comprobante) && (
+                        <div><ComprobanteDetalle url={pago.comprobante} onAmpliar={setVisorSrc} /></div>
+                      )}
+                      <p>Dijo que pagó: <strong>{pago.monto_declarado == null ? "no dijo cuánto" : fmtPago(pago.monto_declarado)}</strong></p>
+                      <p>Tú confirmaste: <strong>{pago.monto_confirmado == null ? "todavía nada" : fmtPago(pago.monto_confirmado)}</strong></p>
+                      {revisarPago && canEdit && pago.monto_confirmado == null && pago.estado !== "Rechazado" && (
+                        <div className="pn-campo">
+                          <label className="pn-etiqueta" htmlFor={idCampo}>¿Cuánto llegó en este comprobante?<Asterisco /></label>
+                          <div className="pn-vdet__confirmar">
+                            <span className="pn-vdet__monto">
+                              <span aria-hidden="true">$</span>
+                              <input
+                                id={idCampo}
+                                aria-required="true"
+                                type="text"
+                                inputMode="numeric"
+                                value={valor}
+                                disabled={operacionPago}
+                                onChange={(e) => {
+                                  const entrada = e.target.value.replace(/\D/g, "");
+                                  setMontosPago((actuales) => ({ ...actuales, [pago.id_pago]: entrada }));
+                                }}
+                              />
+                            </span>
+                            <BotonAccion
+                              variante="principal"
+                              disabled={!puedeConfirmar || operacionPago || errorPagos}
+                              onClick={() => void confirmarMonto(detailItem.id, pago.id_pago, monto)}
+                            >
+                              Confirmar monto
+                            </BotonAccion>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        );
+
+        const acciones = revisarPago && (
+          <div className="pn-vdet__acciones">
+            <div>
+              <BotonAccion
+                variante={puedePedirFaltante && montoRevisado ? "principal" : "normal"}
+                disabled={!puedePedirFaltante}
+                onClick={() => setModalFaltante(true)}
+              >
+                Pedir saldo
+              </BotonAccion>
+              <p className="pn-campo__ayuda">Notifica al cliente por correo.</p>
+            </div>
+            <div>
+              <BotonAccion
+                variante={puedeAceptarPago ? "bien" : "normal"}
+                disabled={!puedeAceptarPago}
+                onClick={() => setConfirmVerif("aprobar")}
+              >
+                Aceptar pago
+              </BotonAccion>
+              <p className="pn-campo__ayuda">
+                {puedeAceptarPago
+                  ? "Envía el pedido a cocina."
+                  : "Disponible al cubrir el total."}
+              </p>
+            </div>
+            <div>
+              <BotonAccion
+                variante="peligro"
+                disabled={!canEdit || operacionPago}
+                onClick={() => setConfirmVerif("rechazar")}
+              >
+                Rechazar pago
+              </BotonAccion>
+              <p className="pn-campo__ayuda">Requiere indicar el motivo.</p>
+            </div>
+          </div>
+        );
+
+        return (
+          <DetalleVenta
+            key={detailItem.id}
+            venta={detailItem}
+            tono={TONO_VENTA[detailItem.estado]}
+            cuentaRegresiva={detailItem.ventaLocal && detailItem.estado === "Por entregar" && detailItem.finVentaLocalMs != null
+              ? tiempoRestante(detailItem.finVentaLocalMs, ahora) : undefined}
+            mostrarResumenPagos={enVerificacion}
+            resumenPagos={enVerificacion ? resumenPagos : null}
+            pagos={enVerificacion ? comprobantesPendientes : <>{anulado}{comprobantesRevisados}</>}
+            acciones={acciones}
+            onVolver={cerrarDetalle}
+            onFactura={permiteFactura(detailItem) ? () => abrirTirilla(detailItem) : undefined}
+          />
+        );
+      })()}
 
       {/* ── Crear pedido ── */}
       <AnimatePresence>
@@ -2804,6 +2689,6 @@ export function VentasScreen({
           />
         </VentanaAccesible>
       )}
-    </div>
+    </>
   );
 }
