@@ -2094,7 +2094,7 @@ function AppContent() {
   /** Tras desvincular Google el backend invalida las sesiones anteriores:
    *  se cierra sesión y se pide volver a entrar (correo ya escrito). */
   const trasDesvincularGoogle = async (correo: string) => {
-    toast.success("Cuenta de Google desvinculada. Inicia sesión de nuevo.");
+    toast.success(tf("Cuenta de Google desvinculada. Inicia sesión de nuevo."));
     setLoginEmailPre(correo);
     await logout({ silenciarAviso: true, destino: "login" });
   };
@@ -2578,6 +2578,9 @@ function AppContent() {
                       clientes={clientes}
                       setClientes={setClientes}
                       onRegistrado={trasRegistrarse}
+                      roles={roles}
+                      onUsuarioNuevo={agregarUsuarioLocal}
+                      onLogin={handleLogin}
                     />
                   )}
                   {screen === "licencias" && (

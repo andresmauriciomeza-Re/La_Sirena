@@ -36,7 +36,7 @@ export function inputCls(err?: string, base: string = ""): string {
  * error (ver hook `useValidacionFormulario`). El rojo lleva variante `dark`
  * para mantener contraste legible sobre fondo oscuro.
  */
-export function MensajeError({ err, delServidor, id }: { err?: string; delServidor?: string; id?: string }) {
+export function MensajeError({ err, delServidor, id, alerta }: { err?: string; delServidor?: string; id?: string; alerta?: boolean }) {
   // `err` es una validación propia de la web (se traduce con tf). `delServidor`
   // es un mensaje del backend o de la conexión: va por errorVisible para que
   // nunca se traduzca por coincidencia. Si llegan los dos, manda `err`.
@@ -44,7 +44,7 @@ export function MensajeError({ err, delServidor, id }: { err?: string; delServid
   const texto = err ? tf(err) : delServidor ? errorVisible(delServidor) : "";
   if (!texto) return null;
   return (
-    <p id={id} className="text-xs text-red-500 dark:text-red-400 mt-1 ml-0.5 leading-tight">
+    <p id={id} role={alerta ? "alert" : undefined} className="text-xs text-red-500 dark:text-red-400 mt-1 ml-0.5 leading-tight">
       {texto}
     </p>
   );

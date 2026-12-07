@@ -5,6 +5,7 @@ import type {
   ActivacionResponse,
   LoginResponse,
   MensajeResponse,
+  RegistroGoogleRequest,
   RegistroRequest,
   RegistroResponse,
   UsuarioApi,
@@ -338,6 +339,13 @@ export const MENSAJES_GOOGLE = {
   noDisponible: "El inicio con Google no está disponible en este momento.",
   popupBloqueado:
     "Tu navegador bloqueó la ventana de Google. Permite ventanas emergentes e inténtalo de nuevo.",
+  correoDuplicado:
+    "Ese correo ya tiene una cuenta. Inicia sesión con tu contraseña y vincula Google desde Mi perfil.",
+  documentoDuplicado: "Ese documento ya está registrado.",
+  otraCuenta: "Elegiste otra cuenta de Google. Usa la misma cuenta o cambia el correo del formulario.",
+  sinVincular:
+    "Ya tienes una cuenta con este correo. Inicia sesión con tu contraseña y luego vincula Google desde Mi perfil.",
+  pendienteActivacion: "Tu cuenta aún no está activada. Revisa tu correo para activarla.",
 } as const;
 
 const CODIGOS_TOKEN_GOOGLE = new Set([
@@ -387,9 +395,12 @@ export function precargarGoogle(): void {
   void Promise.all([import("firebase/app"), import("firebase/auth")]).catch(() => undefined);
 }
 
-/** Abre el popup de Google y devuelve un ID token de Firebase recién emitido,
- *  o null si el usuario cerró la ventana. Nunca se guarda ni se reutiliza. */
-export async function obtenerTokenGoogle(): Promise<string | null> {
+/** Abre el popup de Google y devuelve un ID token de Firebase recién emitido y
+ *  el correo de la cuenta elegida, o null si el usuario cerró la ventana.
+ *  `loginHint` preselecciona una cuenta. */
+async function obtenerCuentaGoogle(
+  loginHint?: string,
+): Promise<{ idToken: string; correo: string } | null> {
   const config = leerConfigFirebase();
   if (!config) throw Object.assign(new Error(MENSAJES_GOOGLE.noDisponible), { code: "GOOGLE_SIGN_IN_DESHABILITADO" });
   const [{ initializeApp, getApps, getApp }, auth] = await Promise.all([
@@ -409,11 +420,12 @@ export async function obtenerTokenGoogle(): Promise<string | null> {
     instancia = auth.getAuth(app);
   }
   const proveedor = new auth.GoogleAuthProvider();
-  proveedor.setCustomParameters({ prompt: "select_account" });
+  proveedor.setCustomParameters({ prompt: "select_account", ...(loginHint && { login_hint: loginHint }) });
   try {
     const { user } = await auth.signInWithPopup(instancia, proveedor);
     const idToken = await user.getIdToken();
-    return idToken;
+    // El correo se lee aquí: después del signOut ya no hay usuario de Firebase.
+    return { idToken, correo: (user.email ?? "").trim().toLowerCase() };
   } catch (err) {
     const codigo = (err as { code?: string }).code ?? "";
     if (CODIGOS_POPUP_CERRADO.has(codigo)) return null;
@@ -424,6 +436,12 @@ export async function obtenerTokenGoogle(): Promise<string | null> {
   }
 }
 
+/** ID token recién emitido para vincular (nunca se guarda), o null si el
+ *  usuario cerró la ventana. */
+export async function obtenerTokenGoogle(): Promise<string | null> {
+  return (await obtenerCuentaGoogle())?.idToken ?? null;
+}
+
 /** Texto para mostrar ante un error del flujo de Google (de Firebase o del
  *  backend). Los demás errores conservan el mensaje que ya trae. */
 export function mensajeErrorGoogle(err: unknown): string {
@@ -431,8 +449,12 @@ export function mensajeErrorGoogle(err: unknown): string {
   if (code === "auth/popup-blocked") return MENSAJES_GOOGLE.popupBloqueado;
   if (code === "auth/network-request-failed") return "No se pudo conectar con el servidor.";
   if (code === "ACCESO_GOOGLE_NO_HABILITADO") return MENSAJES_GOOGLE.noHabilitado;
+  if (code === "GOOGLE_CUENTA_SIN_VINCULAR") return MENSAJES_GOOGLE.sinVincular;
+  if (code === "CUENTA_PENDIENTE_ACTIVACION") return MENSAJES_GOOGLE.pendienteActivacion;
   if (code === "GOOGLE_AUTENTICACION_REQUERIDA") return MENSAJES_GOOGLE.reautenticar;
   if (code === "GOOGLE_VINCULO_EN_CONFLICTO") return MENSAJES_GOOGLE.conflicto;
+  if (code === "CORREO_DUPLICADO") return MENSAJES_GOOGLE.correoDuplicado;
+  if (code === "DOCUMENTO_DUPLICADO") return MENSAJES_GOOGLE.documentoDuplicado;
   if (code === "DEMASIADOS_INTENTOS" || status === 429) return MENSAJES_GOOGLE.demasiadosIntentos;
   if (code && CODIGOS_TOKEN_GOOGLE.has(code)) return MENSAJES_GOOGLE.tokenInvalido;
   if ((code && CODIGOS_GOOGLE_NO_DISPONIBLE.has(code)) || status === 503) return MENSAJES_GOOGLE.noDisponible;
@@ -442,13 +464,51 @@ export function mensajeErrorGoogle(err: unknown): string {
   return message || MENSAJES_GOOGLE.tokenInvalido;
 }
 
-/** Login con Google: POST /auth/google con el ID token de Firebase. Responde
- *  igual que /auth/login, así que guarda el token y marca la sesión como Google.
- *  Devuelve null si el usuario cerró el popup. */
-export async function loginConGoogle(): Promise<{ token: string; usuario: UsuarioApi } | null> {
-  const idToken = await obtenerTokenGoogle();
-  if (!idToken) return null;
-  const { data } = await api.post<LoginResponse>("/auth/google", undefined, {
+// ── Registro con Google ───────────────────────────────────────────────────
+// El ID token del login rechazado se reutiliza para registrarse. Vive SOLO en
+// esta variable (nunca en el router, localStorage ni sessionStorage), así que
+// al recargar la página se pierde.
+const VIGENCIA_TOKEN_REGISTRO_MS = 50 * 60 * 1000;
+let registroPendiente: { correo: string; idToken: string | null; obtenidoEn: number } | null = null;
+let borradoProgramado: ReturnType<typeof setTimeout> | undefined;
+
+function guardarTokenRegistro(correo: string, idToken: string): void {
+  olvidarRegistroGoogle();
+  const pendiente = { correo, idToken: idToken as string | null, obtenidoEn: Date.now() };
+  registroPendiente = pendiente;
+  borradoProgramado = setTimeout(() => { pendiente.idToken = null; }, VIGENCIA_TOKEN_REGISTRO_MS);
+  // En las pruebas (Node) el temporizador no debe mantener vivo el proceso.
+  (borradoProgramado as { unref?: () => void }).unref?.();
+}
+
+/** Sale del modo Google: borra el correo y el token de la memoria. */
+export function olvidarRegistroGoogle(): void {
+  clearTimeout(borradoProgramado);
+  registroPendiente = null;
+}
+
+/** Correo del registro con Google en curso, o null (p. ej. tras recargar). */
+export function correoRegistroGoogle(): string | null {
+  return registroPendiente?.correo ?? null;
+}
+
+function tokenRegistroVigente(correo: string): string | null {
+  if (registroPendiente?.correo !== correo) return null;
+  // El temporizador puede atrasarse en pestañas en segundo plano.
+  if (Date.now() - registroPendiente.obtenidoEn >= VIGENCIA_TOKEN_REGISTRO_MS) {
+    registroPendiente.idToken = null;
+  }
+  return registroPendiente.idToken;
+}
+
+/** Envía el ID token a una ruta de Google que abre sesión y la guarda: token
+ *  de SIVPRO y marca de sesión iniciada con Google. */
+async function abrirSesionGoogle(
+  ruta: "/auth/google" | "/auth/google/registro",
+  idToken: string,
+  cuerpo?: RegistroGoogleRequest,
+): Promise<{ token: string; usuario: UsuarioApi }> {
+  const { data } = await api.post<LoginResponse>(ruta, cuerpo, {
     headers: { Authorization: `Bearer ${idToken}` },
     sessionToken: idToken,
   });
@@ -462,6 +522,61 @@ export async function loginConGoogle(): Promise<{ token: string; usuario: Usuari
     // Sin almacenamiento: la marca no se conserva y solo se ofrecería vincular.
   }
   return { token: data.token, usuario: data.usuario };
+}
+
+/** Login con Google: POST /auth/google con el ID token de Firebase. Responde
+ *  igual que /auth/login. Devuelve null si el usuario cerró el popup. Si el
+ *  correo no tiene cuenta, el error sale con `correoRegistro` y el token queda
+ *  en memoria para registrarse; si tiene cuenta sin vincular, sale con
+ *  `correoCuenta` y no se guarda el token. */
+export async function loginConGoogle(): Promise<{ token: string; usuario: UsuarioApi } | null> {
+  olvidarRegistroGoogle();
+  const cuenta = await obtenerCuentaGoogle();
+  if (!cuenta) return null;
+  try {
+    return await abrirSesionGoogle("/auth/google", cuenta.idToken);
+  } catch (err) {
+    const { code } = err as ApiErrorConEstado;
+    if (code === "GOOGLE_CUENTA_NO_REGISTRADA" && cuenta.correo) {
+      guardarTokenRegistro(cuenta.correo, cuenta.idToken);
+      Object.assign(err as object, { correoRegistro: cuenta.correo });
+    } else if (code === "GOOGLE_CUENTA_SIN_VINCULAR") {
+      Object.assign(err as object, { correoCuenta: cuenta.correo });
+    }
+    throw err;
+  }
+}
+
+/** POST /auth/google/registro. Usa el token en memoria y, si no hay o venció,
+ *  vuelve a abrir Google con la misma cuenta. Devuelve null si cerraron el
+ *  popup. El registro NUNCA se repite solo. */
+export async function registrarConGoogle(
+  correo: string,
+  datos: RegistroGoogleRequest,
+): Promise<{ token: string; usuario: UsuarioApi } | null> {
+  let idToken = tokenRegistroVigente(correo);
+  if (!idToken) {
+    const cuenta = await obtenerCuentaGoogle(correo);
+    if (!cuenta) return null;
+    if (cuenta.correo !== correo) {
+      throw Object.assign(new Error(MENSAJES_GOOGLE.otraCuenta), { code: "GOOGLE_OTRA_CUENTA" });
+    }
+    guardarTokenRegistro(correo, cuenta.idToken);
+    idToken = cuenta.idToken;
+  }
+  let sesion: { token: string; usuario: UsuarioApi };
+  try {
+    sesion = await abrirSesionGoogle("/auth/google/registro", idToken, datos);
+  } catch (err) {
+    const codigo = (err as ApiErrorConEstado).code ?? "";
+    // Token rechazado: el siguiente intento pide uno nuevo.
+    if (CODIGOS_TOKEN_GOOGLE.has(codigo) && registroPendiente) registroPendiente.idToken = null;
+    if (codigo !== "AUTENTICACION_NO_DISPONIBLE") throw err;
+    // La cuenta pudo quedar creada: UN intento de ingreso con el mismo token.
+    sesion = await abrirSesionGoogle("/auth/google", idToken).catch(() => { throw err; });
+  }
+  olvidarRegistroGoogle();
+  return sesion;
 }
 
 /** Vincula Google a la cuenta de la sesión. La contraseña se valida primero en
