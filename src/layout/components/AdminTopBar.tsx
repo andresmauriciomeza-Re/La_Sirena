@@ -41,9 +41,9 @@ export function AdminTopBar({
     access: "Gestión de acceso",
     perecederos: "Productos no conformes",
     "orden-compra": "Orden de Compra",
-    "nueva-orden-compra": ordenAEditar ? "Cambiar el pedido" : "Hacer un pedido",
+    "nueva-orden-compra": ordenAEditar ? "Cambiar el pedido" : t("panel.crear.ordenCompra"),
     "gestion-compra": "Gestión de Compras",
-    "nueva-compra": "Anotar una factura",
+    "nueva-compra": t("panel.crear.compra"),
     supplies: "Insumos",
     suppliers: "Proveedores",
     "production-orders": "Orden de Producción",
@@ -92,7 +92,7 @@ export function AdminTopBar({
             claseBoton="pn-header__btn"
           />
         )}
-        <LanguageSelector className="pn-header__btn" />
+        <LanguageSelector />
         <button type="button" onClick={() => navigate("landing")} className="pn-header__btn">
           <Store size={24} aria-hidden="true" />
           <span>{t("menu.verTienda")}</span>

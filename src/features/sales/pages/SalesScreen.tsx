@@ -47,6 +47,7 @@ import { CampoComprobante } from "@/features/sales/components/ReceiptField";
 import { ComprobanteDetalle, DetalleVenta } from "@/features/sales/components/SaleDetail";
 import { VentanaAccesible } from "@/shared/components/panel/ConfirmDialog";
 import { Asterisco, CampoFormulario, TextoError } from "@/shared/components/panel/FormField";
+import { useIdioma } from "@/shared/i18n";
 
 const SERIF = "var(--font-titulo)";
 const MONO = "var(--font-texto)";
@@ -206,6 +207,7 @@ const hoyFecha = () => {
     onConfirm: (v: Omit<Venta, "id">) => Promise<boolean>;
     productos: ProductoMenu[];
   }) {
+    const { t } = useIdioma();
     const [documento, setDocumento] = useState("");
     const [tipoDocumento, setTipoDocumento] = useState("CC");
     const [usuario, setUsuario] = useState("");
@@ -732,7 +734,7 @@ const hoyFecha = () => {
         <div className="pn-dialogo-fondo" />
         <VentanaAccesible onCerrar={onClose} cerrarConEscape={false} etiquetadoPor="titulo-venta-local" className="pn-modal pn-modal--formulario pn-modal--alto-fijo pn-modal--ancho pn-venta">
           <div className="pn-modal__cab">
-            <h2 id="titulo-venta-local" className="pn-modal__titulo">Registrar venta del local</h2>
+            <h2 id="titulo-venta-local" className="pn-modal__titulo">{t("panel.crear.venta")}</h2>
             <p className="sr-only" role="status" aria-live="polite">{anuncio}</p>
           </div>
           <div className="pn-venta__cuerpo">
@@ -1296,6 +1298,7 @@ export function VentasScreen({
   canEdit?: boolean;
   canExportExcel?: boolean;
 }) {
+  const { t } = useIdioma();
   const { search, setSearch, estadoFiltro, setEstadoFiltro, page, setPage, filtered, paged } = useSales(pedidos);
   const [showCreate, setShowCreate] = useState(false);
   const [detailItem, setDetailItem] = useState<Venta | null>(null);
@@ -1965,7 +1968,7 @@ export function VentasScreen({
         acciones={
           <>
             {canExportExcel && <BotonAccion icono={IconoBajar} onClick={exportExcel}>Descargar en Excel</BotonAccion>}
-            {_canCreate && <BotonAccion variante="principal" icono={IconoMas} onClick={() => setShowCreate(true)}>Registrar venta del local</BotonAccion>}
+            {_canCreate && <BotonAccion variante="principal" icono={IconoMas} onClick={() => setShowCreate(true)}>{t("panel.crear.venta")}</BotonAccion>}
           </>
         }
       />
@@ -2017,7 +2020,7 @@ export function VentasScreen({
           </AvisoBanner>
         ) : filtered.length === 0 ? (
           pedidos.length === 0 ? (
-            <VacioEstado icono={IconoCarro} titulo="Todavía no hay pedidos" accion={_canCreate && <BotonAccion variante="principal" icono={IconoMas} onClick={() => setShowCreate(true)}>Registrar venta del local</BotonAccion>}>
+            <VacioEstado icono={IconoCarro} titulo="Todavía no hay pedidos" accion={_canCreate && <BotonAccion variante="principal" icono={IconoMas} onClick={() => setShowCreate(true)}>{t("panel.crear.venta")}</BotonAccion>}>
               Los pedidos de la página y del local aparecerán aquí.
             </VacioEstado>
           ) : (

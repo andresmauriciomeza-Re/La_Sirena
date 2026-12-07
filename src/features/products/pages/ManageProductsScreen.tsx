@@ -15,8 +15,10 @@ import { ConfirmDeleteModal } from "@/shared/components/ConfirmDeleteModal";
 import { limpiarNumeroInput, numeroDeInput } from "@/shared/utils/numberInput";
 import { GhostBtn } from "@/shared/components/buttons/GhostButton";
 import { PROD_STATUS_LABEL, PROD_STATUS_COLOR, PROD_STATUS_OPCIONES } from "@/features/products/utils/productStatus";
+import { useIdioma } from "@/shared/i18n";
 
 export function ManageProductsScreen() {
+  const { t } = useIdioma();
   const [products, setProducts] = useState(PRODUCTS);
   const [search, setSearch] = useState("");
   const [statusF, setStatusF] = useState("todos");
@@ -116,7 +118,7 @@ export function ManageProductsScreen() {
           </p>
         </div>
         <PrimaryBtn onClick={() => setCreating(true)} size="md">
-          <Plus className="w-4 h-4" /> Nuevo producto
+          <Plus className="w-4 h-4" /> {t("panel.crear.producto")}
         </PrimaryBtn>
       </div>
 
@@ -401,7 +403,7 @@ export function ManageProductsScreen() {
                   className="text-xl font-semibold text-foreground"
                   style={{ fontFamily: SERIF, letterSpacing: "-0.01em" }}
                 >
-                  Nuevo producto
+                  {t("panel.crear.producto")}
                 </h3>
                 <button
                   onClick={() => setCreating(false)}

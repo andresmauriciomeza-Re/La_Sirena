@@ -45,6 +45,7 @@ import {
 import { useNonConformingProducts } from "@/features/non-conforming-products/hooks/useNonConformingProducts";
 import { type Tipo, type NoConformidad } from "@/features/non-conforming-products/utils/non-conforming-products";
 import { DevolverFoco } from "@/shared/components/panel/ConfirmDialog";
+import { useIdioma } from "@/shared/i18n";
 
 const SERIF = "var(--font-titulo)";
 const SOLUCION_TXT: Record<string, string> = {
@@ -207,6 +208,7 @@ interface Props {
 }
 
 export function ProductosPerecederosScreen({ ventasSugeridas, insumos, productos, ordenesProduccion, noConformidades, setNoConformidades, cargando = false, errorCarga, onReintentar, onInventarioCambiado, canCreate: _canCreate = true, canEdit = true, canDelete = true, canExportExcel = true }: Props) {
+  const { t } = useIdioma();
 
   const { search, setSearch, filterEst, setFilterEst, filtroOrigen, setFiltroOrigen, page, setPage, allItems, filtered, paged } = useNonConformingProducts(noConformidades);
   const [viewItem, setViewItem] = useState<NoConformidad | null>(null);
@@ -781,7 +783,7 @@ export function ProductosPerecederosScreen({ ventasSugeridas, insumos, productos
             {canExportExcel && <BotonAccion icono={Download} onClick={() => downloadXLSX(allItems)}>Descargar en Excel</BotonAccion>}
             {_canCreate && (
               <BotonAccion variante="principal" icono={Plus} onClick={() => { setForm(emptyForm()); setShowCreate(true); }}>
-                Reportar algo que salió mal
+                {t("panel.crear.reporte")}
               </BotonAccion>
             )}
           </>
@@ -822,7 +824,7 @@ export function ProductosPerecederosScreen({ ventasSugeridas, insumos, productos
           </AvisoBanner>
         ) : paged.length === 0 ? (
           allItems.length === 0 ? (
-            <VacioEstado icono={ClipboardCheck} titulo="Todavía no hay reportes" accion={_canCreate && <BotonAccion variante="principal" icono={Plus} onClick={() => { setForm(emptyForm()); setShowCreate(true); }}>Reportar algo que salió mal</BotonAccion>}>
+            <VacioEstado icono={ClipboardCheck} titulo="Todavía no hay reportes" accion={_canCreate && <BotonAccion variante="principal" icono={Plus} onClick={() => { setForm(emptyForm()); setShowCreate(true); }}>{t("panel.crear.reporte")}</BotonAccion>}>
               Aquí quedan las cosas que salieron mal.
             </VacioEstado>
           ) : (
@@ -928,7 +930,7 @@ export function ProductosPerecederosScreen({ ventasSugeridas, insumos, productos
             <Dialog.Content className="pn-modal pn-modal--formulario pn-modal--ancho" aria-describedby={undefined} onInteractOutside={(e) => e.preventDefault()}>
               <DevolverFoco />
               <div className="pn-modal__cab">
-                <Dialog.Title className="pn-modal__titulo">{editItem ? `Cambiar el reporte N.° ${editItem.id}` : "Reportar algo que salió mal"}</Dialog.Title>
+                <Dialog.Title className="pn-modal__titulo">{editItem ? `Cambiar el reporte N.° ${editItem.id}` : t("panel.crear.reporte")}</Dialog.Title>
               </div>
               <div>
                 {renderFormBody(false, editItem?.id, !!editItem)}

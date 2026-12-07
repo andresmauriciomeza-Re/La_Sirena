@@ -44,6 +44,7 @@ export function GestionClientesScreen({ canCreate = true, canEdit = true, puedeV
   /** Correo de la cuenta con la que se abrió la sesión (su propio cliente). */
   sesionCorreo?: string;
 }) {
+  const { t } = useIdioma();
   const { clientes, cargando, errorCarga, cargarClientes, search, setSearch, filterEstado, setFiltro, sortBy, setSortBy, setPage, total, inact, filtered, pageActual, paged } = useCustomers();
   const [detailItem,   setDetailItem] = useState<Cliente | null>(null);
   const [showCreate,   setShowCreate] = useState(false);
@@ -316,7 +317,7 @@ export function GestionClientesScreen({ canCreate = true, canEdit = true, puedeV
       <EncabezadoPagina
         titulo="Clientes"
         acciones={canCreate && (
-          <BotonAccion variante="principal" icono={UserPlus} onClick={() => setShowCreate(true)}>Agregar un cliente</BotonAccion>
+          <BotonAccion variante="principal" icono={UserPlus} onClick={() => setShowCreate(true)}>{t("panel.crear.cliente")}</BotonAccion>
         )}
       />
 
@@ -361,7 +362,7 @@ export function GestionClientesScreen({ canCreate = true, canEdit = true, puedeV
           </AvisoBanner>
         ) : paged.length === 0 ? (
           total === 0 ? (
-            <VacioEstado icono={Users} titulo="Todavía no hay clientes" accion={canCreate && <BotonAccion variante="principal" icono={UserPlus} onClick={() => setShowCreate(true)}>Agregar un cliente</BotonAccion>}>
+            <VacioEstado icono={Users} titulo="Todavía no hay clientes" accion={canCreate && <BotonAccion variante="principal" icono={UserPlus} onClick={() => setShowCreate(true)}>{t("panel.crear.cliente")}</BotonAccion>}>
               Cuando se registre el primero aparecerá aquí.
             </VacioEstado>
           ) : (
@@ -412,7 +413,7 @@ export function GestionClientesScreen({ canCreate = true, canEdit = true, puedeV
             <Dialog.Content className="pn-modal pn-modal--medio pn-modal--compacto" aria-describedby={undefined}>
               <DevolverFoco />
               <div className="pn-modal__cab">
-                <Dialog.Title className="pn-modal__titulo">{editItem ? "Editar cliente" : "Agregar un cliente"}</Dialog.Title>
+                <Dialog.Title className="pn-modal__titulo">{editItem ? "Editar cliente" : t("panel.crear.cliente")}</Dialog.Title>
               </div>
               <SeccionFormulario titulo="Datos del cliente">
                 <div className={`pn-grilla pn-grilla--dos pn-campos-identidad${editItem ? " pn-campos-identidad--cinco" : ""}`}>

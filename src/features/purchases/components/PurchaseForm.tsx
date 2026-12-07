@@ -26,6 +26,7 @@ import { TablaItemsFactura } from "@/features/purchases/components/InvoiceItemsT
 import { CrearInsumoCompraModal } from "@/features/purchases/components/CreatePurchaseSupplyModal";
 import { CrearProductoModal } from "@/features/products/components/CreateProductModal";
 import { DialogoConfirmacion, VentanaAccesible } from "@/shared/components/panel/ConfirmDialog";
+import { useIdioma } from "@/shared/i18n";
 
 export function CompraForm({
   proveedores,
@@ -69,6 +70,7 @@ export function CompraForm({
    *  agrega el producto al catálogo del panel; sin él el atajo no se muestra). */
   onCrearProducto?: (p: Producto) => Promise<Producto>;
 }) {
+  const { t } = useIdioma();
   const isView = mode === "view";
   const isPage = fullPage;
   // `toISOString()` devuelve la fecha en UTC: en Colombia (UTC-5) después de las
@@ -772,7 +774,7 @@ export function CompraForm({
                     className={`${isPage ? "text-3xl" : "text-2xl"} font-semibold text-foreground`}
                     style={{ fontFamily: SERIF, letterSpacing: "-0.01em" }}
                   >
-                    {isView ? "Detalle de Compra" : "Anotar una factura"}
+                    {isView ? "Detalle de Compra" : t("panel.crear.compra")}
                   </h3>
                   {subtitulo && (
                     <p className="text-base text-muted-foreground mt-0.5 truncate">{subtitulo}</p>

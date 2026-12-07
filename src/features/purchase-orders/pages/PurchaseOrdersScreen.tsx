@@ -47,6 +47,7 @@ import { OrdenModal } from "@/features/purchase-orders/components/PurchaseOrderM
 import { OrdenDetallePageContenido } from "@/features/purchase-orders/components/PurchaseOrderDetailContent";
 import { ESTADO_CONFIG, fmtCOP, totalLineaOrden, calcTotal, type OrdenFormData, type NuevoInsumoCreado } from "@/features/purchase-orders/utils/purchase-orders";
 import { cargarParaDescarga } from "@/shared/utils/optionalImport";
+import { useIdioma } from "@/shared/i18n";
 
 /**
  * Sólo las órdenes en Borrador se pueden editar: es la condición del lápiz en
@@ -284,6 +285,7 @@ export function OrdenCompraScreen({
   canCreate = true, canEdit = true,
   canExportExcel = true,
 }: Props) {
+  const { t } = useIdioma();
   const { search, setSearch, chipEstado, setChipEstado, getFacturas, filtered, pageActual, paged } = usePurchaseOrders(gestiones, ordenes, proveedores, page, setPage);
   const [modal, setModal] = useState<{ mode: "create" | "edit" | "view"; orden?: OrdenCompra } | null>(null);
   const [recepcionOrden, setRecepcionOrden] = useState<OrdenCompra | null>(null);
@@ -576,7 +578,7 @@ export function OrdenCompraScreen({
             {canExportExcel && <BotonAccion icono={Download} onClick={handleDownload}>Descargar en Excel</BotonAccion>}
             {canCreate && (
               <BotonAccion variante="principal" icono={Plus} onClick={() => { onNuevaOrden(); }}>
-                Hacer un pedido a un proveedor
+                {t("panel.crear.ordenCompra")}
               </BotonAccion>
             )}
           </>
@@ -626,7 +628,7 @@ export function OrdenCompraScreen({
           </AvisoBanner>
         ) : paged.length === 0 ? (
           ordenes.length === 0 ? (
-            <VacioEstado icono={ClipboardCheck} titulo="Todavía no hay órdenes de compra" accion={canCreate && <BotonAccion variante="principal" icono={Plus} onClick={() => { onNuevaOrden(); }}>Hacer un pedido a un proveedor</BotonAccion>}>
+            <VacioEstado icono={ClipboardCheck} titulo="Todavía no hay órdenes de compra" accion={canCreate && <BotonAccion variante="principal" icono={Plus} onClick={() => { onNuevaOrden(); }}>{t("panel.crear.ordenCompra")}</BotonAccion>}>
               Aquí quedan los pedidos que le hagas a tus proveedores.
             </VacioEstado>
           ) : (
