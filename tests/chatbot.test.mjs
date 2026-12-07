@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { resolve } from "node:path";
+import { resolve, join } from "node:path";
+import { tmpdir } from "node:os";
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
@@ -94,6 +95,8 @@ const fixture = {
 before(async () => {
   server = await createServer({
     configFile: false,
+    // Caché fuera de node_modules/.vite: no pisa la del servidor de desarrollo.
+    cacheDir: join(tmpdir(), "sivpro-vite-chatbot-test"),
     logLevel: "error",
     plugins: [fixture, react(), tailwindcss()],
     optimizeDeps: {

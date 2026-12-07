@@ -53,7 +53,7 @@ export default defineConfig({
         clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,tsx,webp,woff2}', 'icons/*.png'],
         // Excel y el asistente se descargan al necesitarlos.
-        globIgnores: ['**/img/**', '**/vendor-excel-*.js', '**/vendor-sheetjs-*.js', '**/Chatbot-*.js'],
+        globIgnores: ['**/img/**', '**/vendor-excel-*.js', '**/vendor-sheetjs-*.js', '**/Chatbot-*.js', '**/vendor-firebase-*.js'],
         navigateFallback: '/index.html',
         // /legal/ son archivos estáticos: no deben responderse con index.html.
         navigateFallbackDenylist: [/^\/api\//, /^\/legal\//],
@@ -96,6 +96,7 @@ export default defineConfig({
           if (/node_modules\/(react|react-dom|scheduler)\//.test(n)) return 'vendor-react';
           if (/node_modules\/exceljs\//.test(n)) return 'vendor-excel';
           if (/node_modules\/xlsx\//.test(n)) return 'vendor-sheetjs';
+          if (/node_modules\/(firebase|@firebase)\//.test(n)) return 'vendor-firebase';
           if (/node_modules\/(recharts|victory-vendor|d3-)/.test(n)) return 'vendor-charts';
         },
       },

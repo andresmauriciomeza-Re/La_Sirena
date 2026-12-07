@@ -79,6 +79,8 @@ export interface Usuario {
   esEmpleado?: boolean;
   rolesExtra?: string[];
   esSuperAdmin?: boolean;
+  /** Tiene un Google vinculado (lo informa el backend en login y /auth/me). */
+  googleVinculado?: boolean;
   /** Roles y permisos asignados por el backend para la sesión actual. */
   rolesSesionApi?: import("@/types/api").RolSesionApi[];
 }
