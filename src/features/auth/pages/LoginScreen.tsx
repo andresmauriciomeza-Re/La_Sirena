@@ -385,12 +385,6 @@ export function LoginScreen({
               <MensajeError id={validacion.idError("password")} err={errors.password} />
             </div>
           </div>
-          <div className="mt-3">
-            <AceptacionTerminos inputRef={terminosRef} aceptados={terminosAceptados} error={errors.terminos} onChange={(aceptados) => {
-              setTerminosAceptados(aceptados);
-              setErrors((p) => ({ ...p, terminos: aceptados ? undefined : "Debes aceptar los términos y condiciones" }));
-            }} />
-          </div>
           <div className="text-right mt-2">
             <button
               type="button"
@@ -412,24 +406,31 @@ export function LoginScreen({
             ) : null}
             {loading ? t("auth.ingresando") : t("auth.iniciarSesion")}
           </PrimaryBtn>
-        </form>
 
-        {mostrarGoogle && (
-          <>
-            <div className="flex items-center gap-3 my-4" role="separator" aria-label={t("auth.o")}>
-              <span className="h-px flex-1 bg-black/10 dark:bg-white/20" />
-              <span className="text-sm text-foreground/75 dark:text-white/75">{t("auth.o")}</span>
-              <span className="h-px flex-1 bg-black/10 dark:bg-white/20" />
-            </div>
-            <BotonGoogle
-              onClick={() => void handleLoginGoogle()}
-              cargando={googleCargando}
-              disabled={loading || googleCargando}
-              texto={t("auth.continuarGoogle")}
-              textoCargando={t("auth.conectandoGoogle")}
-            />
-          </>
-        )}
+          {mostrarGoogle && (
+            <>
+              <div className="flex items-center gap-3 my-4" role="separator" aria-label={t("auth.o")}>
+                <span className="h-px flex-1 bg-black/10 dark:bg-white/20" />
+                <span className="text-sm text-foreground/75 dark:text-white/75">{t("auth.o")}</span>
+                <span className="h-px flex-1 bg-black/10 dark:bg-white/20" />
+              </div>
+              <BotonGoogle
+                onClick={() => void handleLoginGoogle()}
+                cargando={googleCargando}
+                disabled={loading || googleCargando}
+                texto={t("auth.continuarGoogle")}
+                textoCargando={t("auth.conectandoGoogle")}
+              />
+            </>
+          )}
+
+          <div className="mt-4">
+            <AceptacionTerminos inputRef={terminosRef} aceptados={terminosAceptados} error={errors.terminos} onChange={(aceptados) => {
+              setTerminosAceptados(aceptados);
+              setErrors((p) => ({ ...p, terminos: aceptados ? undefined : "Debes aceptar los términos y condiciones" }));
+            }} />
+          </div>
+        </form>
 
         {rechazo && (
           <p role="alert" className="text-center text-sm font-semibold text-red-600 mb-3">
