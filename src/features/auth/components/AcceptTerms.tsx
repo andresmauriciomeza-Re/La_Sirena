@@ -1,5 +1,4 @@
 import { useId, useState, type RefObject } from "react";
-import { MensajeError } from "@/shared/components/FormInputs";
 import { TERMINOS_CONDICIONES, TITULO_TERMINOS } from "@/shared/utils/termsAndConditions";
 import { X } from "lucide-react";
 import { useIdioma } from "@/shared/i18n";
@@ -15,7 +14,7 @@ export function AceptacionTerminos({ aceptados, onChange, error, inputRef }: {
   error?: string;
   inputRef: RefObject<HTMLInputElement | null>;
 }) {
-  const { t } = useIdioma();
+  const { t, tf } = useIdioma();
   const [abierto, setAbierto] = useState(false);
   const id = useId();
   return (
@@ -23,12 +22,16 @@ export function AceptacionTerminos({ aceptados, onChange, error, inputRef }: {
       <div className="flex items-start max-md:items-center gap-2 text-sm text-foreground dark:text-white">
         <input id={id} ref={inputRef} type="checkbox" checked={aceptados} onChange={(e) => onChange(e.target.checked)}
           aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined}
-          className="mt-1 max-md:mt-0 max-md:w-6 max-md:h-6 accent-primary" />
+          className={`mt-1 max-md:mt-0 max-md:w-6 max-md:h-6 accent-primary ${error ? "outline outline-2 outline-offset-2 outline-red-500 rounded-sm" : ""}`} />
         <span className="max-md:flex max-md:flex-wrap max-md:items-center"><label htmlFor={id} className="max-md:inline-flex max-md:items-center max-md:min-h-11">{t("auth.acepto")}&nbsp;</label>
           <button type="button" onClick={() => setAbierto(true)} className="text-primary font-semibold underline cursor-pointer max-md:min-h-11">{t("auth.terminos")}</button>
         </span>
       </div>
-      <MensajeError id={`${id}-error`} err={error} />
+      {error && (
+        <p id={`${id}-error`} role="alert" className="text-xs text-red-500 dark:text-red-400 mt-1 ml-0.5 leading-tight">
+          {tf(error)}
+        </p>
+      )}
       {abierto && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby={`${id}-titulo`} onKeyDown={(e) => { if (e.key === "Escape") setAbierto(false); }}>
           <div className="w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-2xl border border-border bg-card p-5 shadow-2xl">
