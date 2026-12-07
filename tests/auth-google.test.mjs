@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { test } from "node:test";
+import { chromium } from "playwright";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -32,9 +33,17 @@ const firebaseSimulado = {
     export const signInWithPopup = async () => {
       globalThis.__log.push("popup");
       if (globalThis.__popupError) throw Object.assign(new Error("firebase"), { code: globalThis.__popupError });
-      return { user: { getIdToken: async () => { globalThis.__log.push("getIdToken"); return "firebase-token-" + (++globalThis.__n); } } };
+      return { user: { email: globalThis.__correo, getIdToken: async () => { globalThis.__log.push("getIdToken"); return "firebase-token-" + (++globalThis.__n); } } };
     };
     export const signOut = async () => { globalThis.__log.push("signOut"); };`,
+};
+
+const simularFirebase = {
+  name: "firebase-simulado",
+  setup(b) {
+    b.onResolve({ filter: /^firebase\// }, (a) => ({ path: a.path, namespace: "fb" }));
+    b.onLoad({ filter: /.*/, namespace: "fb" }, (a) => ({ contents: firebaseSimulado[a.path], loader: "js" }));
+  },
 };
 
 const compilado = await build({
@@ -49,13 +58,7 @@ const compilado = await build({
   platform: "node",
   packages: "external",
   define: { "import.meta.env": "globalThis.__ENV" },
-  plugins: [{
-    name: "firebase-simulado",
-    setup(b) {
-      b.onResolve({ filter: /^firebase\// }, (a) => ({ path: a.path, namespace: "fb" }));
-      b.onLoad({ filter: /.*/, namespace: "fb" }, (a) => ({ contents: firebaseSimulado[a.path], loader: "js" }));
-    },
-  }],
+  plugins: [simularFirebase],
 });
 
 const memoria = new Map();
@@ -78,7 +81,7 @@ const temporal = fileURLToPath(new URL("./.auth-google-compilado.mjs", import.me
 writeFileSync(temporal, compilado.outputFiles[0].text);
 const auth = await import(pathToFileURL(temporal));
 rmSync(temporal);
-const { api, googleHabilitado, MENSAJES_GOOGLE, mensajeErrorGoogle, obtenerTokenGoogle, loginConGoogle, vincularGoogle, desvincularGoogle, sesionIniciadaConGoogle, borrarToken, guardarToken } = auth;
+const { api, googleHabilitado, MENSAJES_GOOGLE, mensajeErrorGoogle, obtenerTokenGoogle, loginConGoogle, vincularGoogle, desvincularGoogle, sesionIniciadaConGoogle, borrarToken, guardarToken, registrarConGoogle, olvidarRegistroGoogle, correoRegistroGoogle } = auth;
 
 // Fetch simulado: anota "fetch ..." en el mismo registro que Firebase para
 // comprobar el ORDEN de las llamadas. `respuesta` decide qué contesta el backend.
@@ -104,6 +107,8 @@ const reiniciar = () => {
   globalThis.__apps = [];
   globalThis.__n = 0;
   globalThis.__popupError = undefined;
+  globalThis.__correo = "ana@gmail.com";
+  olvidarRegistroGoogle();
   globalThis.__ENV = { ...ENV_COMPLETO };
   peticiones.length = 0;
   respuesta = () => ({ status: 204, data: undefined });
@@ -273,4 +278,341 @@ test("Firebase solo se carga con import() dinámico (no entra al bundle inicial)
     }
   };
   revisar(src);
+});
+
+// ── Registro con Google (servicio) ────────────────────────────────────────
+
+const CORREO = "ana@gmail.com";
+const DATOS = { tipoDocumento: "CC", numeroDocumento: "1234567890", nombre: "Ana Ruiz", telefono: "3001234567", contrasena: "ClaveSegura1", aceptaTerminos: true };
+const SESION = { token: "jwt-nuevo", usuario: { id: "1234567890", nombre: "Ana Ruiz", correo: CORREO, rol: "Cliente", googleVinculado: true, roles: [{ id: 2, nombre: "Cliente", permisos: [] }] } };
+const rechazo = (code) => ({ status: 403, data: { error: { message: "x", code } } });
+const sinCuenta = rechazo("GOOGLE_CUENTA_NO_REGISTRADA");
+const sinAcceso = rechazo("ACCESO_GOOGLE_NO_HABILITADO");
+const popups = () => globalThis.__log.filter((l) => l === "popup").length;
+const rutas = () => peticiones.map((p) => p.url);
+
+/** Login rechazado: deja el correo y el token en memoria. */
+async function llegarAlRegistro() {
+  reiniciar();
+  respuesta = () => sinCuenta;
+  const error = await fallo(loginConGoogle());
+  assert.equal(error.correoRegistro, CORREO);
+  peticiones.length = 0;
+}
+
+test("registro: body con los nombres exactos, sin correo, y reutiliza el token reciente", async () => {
+  await llegarAlRegistro();
+  assert.equal(correoRegistroGoogle(), CORREO);
+  assert.equal(memoria.size, 0, "el token de Firebase no se guarda en localStorage");
+  respuesta = () => ({ status: 201, data: SESION });
+  assert.deepEqual(await registrarConGoogle(CORREO, DATOS), SESION);
+  assert.equal(popups(), 1);
+  assert.deepEqual(rutas(), ["/auth/google/registro"]);
+  assert.equal(peticiones[0].authorization, "Bearer firebase-token-1");
+  assert.deepEqual(Object.keys(peticiones[0].body).sort(), ["aceptaTerminos", "contrasena", "nombre", "numeroDocumento", "telefono", "tipoDocumento"]);
+  assert.equal(memoria.get("sivpro.token.v1"), "jwt-nuevo");
+  assert.equal(sesionIniciadaConGoogle(), true);
+  assert.equal(correoRegistroGoogle(), null, "tras el éxito se borra la memoria");
+});
+
+test("registro: a los 50 minutos se reabre Google con login_hint", async (t) => {
+  await llegarAlRegistro();
+  const inicio = Date.now();
+  const reloj = t.mock.method(Date, "now", () => inicio + 49 * 60_000);
+  respuesta = () => ({ status: 409, data: { error: { message: "x", code: "DOCUMENTO_DUPLICADO" } } });
+  await fallo(registrarConGoogle(CORREO, DATOS));
+  assert.equal(popups(), 1);
+  reloj.mock.mockImplementation(() => inicio + 51 * 60_000);
+  respuesta = () => ({ status: 201, data: SESION });
+  await registrarConGoogle(CORREO, DATOS);
+  assert.equal(popups(), 2);
+  assert.deepEqual(globalThis.__parametros, { prompt: "select_account", login_hint: CORREO });
+  assert.equal(peticiones.at(-1).authorization, "Bearer firebase-token-2");
+});
+
+test("registro: sin token se reabre Google; otra cuenta o popup cerrado no registran", async () => {
+  reiniciar();
+  globalThis.__correo = "otra@gmail.com";
+  const error = await fallo(registrarConGoogle(CORREO, DATOS));
+  assert.equal(mensajeErrorGoogle(error), "Elegiste otra cuenta de Google. Usa la misma cuenta o cambia el correo del formulario.");
+  assert.equal(peticiones.length, 0);
+  globalThis.__popupError = "auth/popup-closed-by-user";
+  assert.equal(await registrarConGoogle(CORREO, DATOS), null);
+  assert.equal(peticiones.length, 0);
+});
+
+test("registro: cada 409, 400 y token rechazado", async () => {
+  await llegarAlRegistro();
+  for (const [code, esperado] of [
+    ["CORREO_DUPLICADO", "Ese correo ya tiene una cuenta. Inicia sesión con tu contraseña y vincula Google desde Mi perfil."],
+    ["DOCUMENTO_DUPLICADO", "Ese documento ya está registrado."],
+    ["GOOGLE_VINCULO_EN_CONFLICTO", "Esa cuenta de Google ya está vinculada a otro usuario."],
+  ]) {
+    respuesta = errorApi(409, code);
+    assert.equal(mensajeErrorGoogle(await fallo(registrarConGoogle(CORREO, DATOS))), esperado, code);
+  }
+  respuesta = errorApi(400, undefined);
+  assert.equal(mensajeErrorGoogle(await fallo(registrarConGoogle(CORREO, DATOS))), "Mensaje del servidor");
+  assert.equal(popups(), 1);
+  respuesta = errorApi(401, "GOOGLE_TOKEN_EXPIRADO");
+  assert.equal(mensajeErrorGoogle(await fallo(registrarConGoogle(CORREO, DATOS))), MENSAJES_GOOGLE.tokenInvalido);
+  await fallo(registrarConGoogle(CORREO, DATOS));
+  assert.equal(popups(), 2, "un token rechazado no se reutiliza");
+});
+
+test("registro: AUTENTICACION_NO_DISPONIBLE intenta /auth/google una vez y no repite el registro", async () => {
+  const noDisponible = { status: 503, data: { error: { message: "x", code: "AUTENTICACION_NO_DISPONIBLE" } } };
+  await llegarAlRegistro();
+  respuesta = (p) => (p.url === "/auth/google" ? { status: 200, data: SESION } : noDisponible);
+  assert.deepEqual(await registrarConGoogle(CORREO, DATOS), SESION);
+  assert.deepEqual(rutas(), ["/auth/google/registro", "/auth/google"]);
+  assert.deepEqual(peticiones.map((p) => p.authorization), ["Bearer firebase-token-1", "Bearer firebase-token-1"]);
+  assert.equal(sesionIniciadaConGoogle(), true);
+
+  for (const ingreso of [sinAcceso, noDisponible]) {
+    await llegarAlRegistro();
+    respuesta = (p) => (p.url === "/auth/google" ? ingreso : noDisponible);
+    assert.equal(mensajeErrorGoogle(await fallo(registrarConGoogle(CORREO, DATOS))), MENSAJES_GOOGLE.noDisponible);
+    assert.deepEqual(rutas(), ["/auth/google/registro", "/auth/google"]);
+    assert.equal(memoria.size, 0);
+  }
+});
+
+const OTROS_RECHAZOS = [
+  ["GOOGLE_CUENTA_SIN_VINCULAR", "Ya tienes una cuenta con este correo. Inicia sesión con tu contraseña y luego vincula Google desde Mi perfil."],
+  ["CUENTA_PENDIENTE_ACTIVACION", "Tu cuenta aún no está activada. Revisa tu correo para activarla."],
+  ["ACCESO_GOOGLE_NO_HABILITADO", "Esta cuenta de Google no está vinculada a S.I.V.PRO. Inicia sesión con tu correo y contraseña, y vincúlala desde tu perfil."],
+];
+
+test("login: solo GOOGLE_CUENTA_NO_REGISTRADA guarda el token para registrarse", async () => {
+  for (const [code, esperado] of OTROS_RECHAZOS) {
+    await llegarAlRegistro();
+    respuesta = () => rechazo(code);
+    const error = await fallo(loginConGoogle());
+    assert.equal(mensajeErrorGoogle(error), esperado, code);
+    assert.equal(error.correoRegistro, undefined, code);
+    assert.equal(error.correoCuenta, code === "GOOGLE_CUENTA_SIN_VINCULAR" ? CORREO : undefined, code);
+    assert.equal(correoRegistroGoogle(), null, "no queda nada en memoria");
+  }
+});
+
+test("los textos nuevos y los errores de Google tienen traducción al inglés", () => {
+  const i18n = readFileSync(new URL("../src/shared/i18n/auth.ts", import.meta.url), "utf8");
+  for (const frase of Object.values(MENSAJES_GOOGLE)) assert.ok(i18n.includes(`"${frase}"`), frase);
+  const perfil = readFileSync(new URL("../src/features/customers/pages/CustomerProfileScreen.tsx", import.meta.url), "utf8");
+  for (const [, clave] of perfil.matchAll(/"(auth\.perfilGoogle\.\w+)"/g)) {
+    assert.equal(i18n.split(`"${clave}"`).length, 3, clave);
+  }
+  for (const clave of ["aviso", "avisoSinGoogle", "iniciaConContrasena", "vinculaDesdePerfil", "crearCuenta"]) {
+    assert.equal(i18n.split(`"auth.google.${clave}"`).length, 3, clave);
+  }
+});
+
+// ── Pantallas: la app real en Chromium, con Firebase y API simulados ──────
+// Sin Vite ni servidor: Playwright responde las peticiones de un origen ficticio.
+
+test("pantallas del registro con Google", async (t) => {
+  const paquete = await build({
+    stdin: {
+      contents: `import { createRoot } from "react-dom/client"; import App from "./App"; import { IdiomaProvider } from "./shared/i18n";
+        createRoot(document.getElementById("root")).render(<IdiomaProvider><App /></IdiomaProvider>);`,
+      resolveDir: src,
+      loader: "tsx",
+    },
+    alias: { "@": src },
+    bundle: true,
+    write: false,
+    outdir: "salida",
+    format: "iife",
+    jsx: "automatic",
+    logLevel: "silent",
+    define: { "import.meta.env": "globalThis.__ENV", "import.meta.glob": "globalThis.__glob", "process.env.NODE_ENV": '"production"' },
+    loader: { ".png": "dataurl", ".jpg": "dataurl", ".jpeg": "dataurl", ".webp": "dataurl", ".svg": "dataurl", ".woff2": "empty", ".woff": "empty", ".css": "empty" },
+    plugins: [simularFirebase],
+  });
+  const js = paquete.outputFiles.find((f) => f.path.endsWith(".js")).text;
+  const navegador = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined });
+  t.after(() => navegador.close());
+
+  const ORIGEN = "http://sivpro.test";
+  async function abrir(st, ruta, responder = () => undefined) {
+    const contexto = await navegador.newContext({ viewport: { width: 1366, height: 900 }, serviceWorkers: "block", reducedMotion: "reduce" });
+    st.after(() => contexto.close());
+    const pagina = await contexto.newPage();
+    pagina.setDefaultTimeout(10_000);
+    await pagina.clock.install();
+    const llamadas = [];
+    const errores = [];
+    pagina.on("pageerror", (e) => errores.push(e.message));
+    st.after(() => assert.deepEqual(errores, []));
+    await pagina.addInitScript((env) => {
+      Object.assign(globalThis, { __ENV: env, __log: [], __apps: [], __n: 0, __correo: "ana@gmail.com", __glob: () => ({}) });
+    }, { ...ENV_COMPLETO, VITE_API_URL: "/api" });
+    await pagina.route("**/*", async (route) => {
+      const peticion = route.request();
+      const url = new URL(peticion.url());
+      if (url.origin !== ORIGEN) return route.abort();
+      if (url.pathname === "/app.js") return route.fulfill({ contentType: "text/javascript; charset=utf-8", body: js });
+      if (!url.pathname.startsWith("/api/")) {
+        return route.fulfill({ contentType: "text/html; charset=utf-8", body: '<!doctype html><meta charset="utf-8"><style>[aria-hidden="true"]{pointer-events:none}</style><div id="root"></div><script src="/app.js"></script>' });
+      }
+      const llamada = { ruta: url.pathname.slice(4), metodo: peticion.method(), authorization: peticion.headers().authorization, body: peticion.postDataJSON() };
+      llamadas.push(llamada);
+      const { status = 200, data = [] } = responder(llamada) ?? {};
+      return route.fulfill({ status, contentType: "application/json", body: JSON.stringify(data) });
+    });
+    await pagina.goto(ORIGEN + ruta);
+    const auth = () => llamadas.filter((l) => l.metodo === "POST" && l.ruta.startsWith("/auth/"));
+    return { pagina, llamadas, auth };
+  }
+
+  const campo = (pagina, nombre) => pagina.getByLabel(nombre, { exact: true });
+  const boton = (pagina, nombre) => pagina.getByRole("button", { name: nombre, exact: true });
+  const AVISO = "Estás creando tu cuenta con Google (ana@gmail.com). Completa tus datos para terminar.";
+
+  async function llenar(pagina) {
+    await campo(pagina, "Número de documento").fill("1234567890");
+    await campo(pagina, "Nombre completo").fill("Ana Ruiz");
+    await campo(pagina, "Teléfono").fill("3001234567");
+    await campo(pagina, "Contraseña").fill("ClaveSegura1");
+    await campo(pagina, "Confirmar contraseña").fill("ClaveSegura1");
+    await pagina.getByRole("checkbox").check();
+  }
+
+  async function entrarEnModoGoogle(st, registro) {
+    const sesion = await abrir(st, "/login", (l) => {
+      if (l.ruta === "/auth/google") return sinCuenta;
+      if (l.ruta === "/auth/google/registro") return registro?.(l);
+      if (l.ruta === "/auth/me") return { data: SESION.usuario };
+    });
+    await boton(sesion.pagina, "Continuar con Google").click();
+    await sesion.pagina.getByText(AVISO).waitFor();
+    return sesion;
+  }
+
+  await t.test("una cuenta no registrada lleva al registro con el estado y el 201 inicia sesión", async (st) => {
+    const { pagina, auth } = await entrarEnModoGoogle(st, () => ({ status: 201, data: SESION }));
+    assert.equal(pagina.url(), ORIGEN + "/register");
+    assert.deepEqual(await pagina.evaluate(() => history.state.usr), { registroGoogle: { correo: CORREO } });
+    const almacenado = () => pagina.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, history.state]));
+    assert.doesNotMatch(await almacenado(), /firebase-token/);
+    const correo = campo(pagina, "Correo electrónico");
+    assert.equal(await correo.inputValue(), CORREO);
+    assert.equal(await correo.getAttribute("readonly"), null);
+    assert.deepEqual(await pagina.locator("select option").evaluateAll((o) => o.map((e) => e.value)), ["CC", "CE", "PP"]);
+
+    await llenar(pagina);
+    await boton(pagina, "Crear cuenta con Google").click();
+    await pagina.getByText("¡Bienvenida, Ana!").waitFor();
+    await pagina.waitForURL(ORIGEN + "/");
+    const registros = auth().filter((l) => l.ruta === "/auth/google/registro");
+    assert.equal(registros.length, 1);
+    assert.deepEqual(registros[0].body, DATOS);
+    assert.equal(registros[0].authorization, "Bearer firebase-token-1");
+    assert.equal(await pagina.evaluate(() => localStorage.getItem("sivpro.sesionGoogle.v1")), "1");
+    assert.doesNotMatch(await almacenado(), /firebase-token/);
+
+    await pagina.goto(ORIGEN + "/profile");
+    await pagina.getByText("Vinculada. Puedes entrar con el botón «Continuar con Google».").waitFor();
+  });
+
+  await t.test("los 409 muestran su aviso, con enlace al login o bajo el documento", async (st) => {
+    let code = "DOCUMENTO_DUPLICADO";
+    const { pagina } = await entrarEnModoGoogle(st, () => ({ status: 409, data: { error: { message: "x", code } } }));
+    await llenar(pagina);
+    const enviar = boton(pagina, "Crear cuenta con Google");
+    await enviar.click();
+    await pagina.getByRole("alert").filter({ hasText: "Ese documento ya está registrado." }).waitFor();
+    assert.equal(await pagina.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Número de documento");
+    code = "GOOGLE_VINCULO_EN_CONFLICTO";
+    await enviar.click();
+    await pagina.getByRole("alert").filter({ hasText: "Esa cuenta de Google ya está vinculada a otro usuario." }).waitFor();
+    code = "CORREO_DUPLICADO";
+    await enviar.click();
+    await pagina.getByRole("alert").filter({ hasText: "Ese correo ya tiene una cuenta." }).waitFor();
+    await boton(pagina, "Ir a iniciar sesión").click();
+    await pagina.waitForURL(ORIGEN + "/login");
+  });
+
+  await t.test("los demás rechazos se quedan en el login con su mensaje", async (st) => {
+    for (const [code, mensaje] of OTROS_RECHAZOS) {
+      const { pagina, auth } = await abrir(st, "/login", (l) => (l.ruta === "/auth/google" ? rechazo(code) : undefined));
+      await boton(pagina, "Continuar con Google").click();
+      await pagina.getByRole("alert").filter({ hasText: mensaje }).waitFor();
+      assert.equal(pagina.url(), ORIGEN + "/login", code);
+      assert.equal(await campo(pagina, "Correo electrónico").inputValue(), code === "GOOGLE_CUENTA_SIN_VINCULAR" ? CORREO : "", code);
+      assert.deepEqual(auth().map((l) => l.ruta), ["/auth/google"]);
+    }
+  });
+
+  const SIN_GOOGLE = "Con este correo tu cuenta se creará sin Google y deberás confirmarla desde tu correo. Podrás vincular Google después desde Mi perfil.";
+
+  await t.test("otro correo pasa al registro normal y el de Google devuelve el modo, sin borrar datos", async (st) => {
+    const { pagina, auth } = await entrarEnModoGoogle(st, () => ({ status: 409, data: { error: { message: "x", code: "CORREO_DUPLICADO" } } }));
+    await llenar(pagina);
+    const correo = campo(pagina, "Correo electrónico");
+    await boton(pagina, "Crear cuenta con Google").click();
+    await pagina.getByRole("alert").filter({ hasText: "Ese correo ya tiene una cuenta." }).waitFor();
+
+    await correo.fill("otro@correo.com");
+    await pagina.getByText(SIN_GOOGLE).waitFor();
+    await boton(pagina, "Crear cuenta").waitFor();
+    assert.equal(await boton(pagina, "Crear cuenta con Google").count(), 0);
+    assert.equal(await pagina.getByText(AVISO).count(), 0);
+    assert.equal(await pagina.getByRole("alert").count(), 0, "el aviso del envío anterior se quita");
+    assert.equal(await boton(pagina, "Usar otro correo").count(), 0);
+    assert.equal(await campo(pagina, "Número de documento").inputValue(), DATOS.numeroDocumento);
+    assert.equal(await campo(pagina, "Contraseña").inputValue(), DATOS.contrasena);
+    assert.equal(await pagina.getByRole("checkbox").isChecked(), true);
+
+    await correo.fill("  ANA@Gmail.com ");
+    await pagina.getByText(AVISO).waitFor();
+    assert.equal(await pagina.getByText(SIN_GOOGLE).count(), 0);
+    await boton(pagina, "Crear cuenta con Google").click();
+    await pagina.getByRole("alert").filter({ hasText: "Ese correo ya tiene una cuenta." }).waitFor();
+    const registros = auth().filter((l) => l.ruta !== "/auth/google");
+    assert.deepEqual(registros.map((l) => [l.ruta, l.body]), [["/auth/google/registro", DATOS], ["/auth/google/registro", DATOS]]);
+  });
+
+  await t.test("con otro correo usa el registro normal, con sus validaciones", async (st) => {
+    const { pagina, llamadas, auth } = await entrarEnModoGoogle(st);
+    llamadas.length = 0;
+    await llenar(pagina);
+    await campo(pagina, "Correo electrónico").fill("otro@correo");
+    await boton(pagina, "Crear cuenta").click();
+    await pagina.locator("#email-error").waitFor();
+    assert.equal(auth().length, 0);
+    await campo(pagina, "Correo electrónico").fill("otro@correo.com");
+    await boton(pagina, "Crear cuenta").click();
+    await pagina.waitForURL(ORIGEN + "/login");
+    const { aceptaTerminos, ...campos } = DATOS;
+    assert.deepEqual(auth().map((l) => [l.ruta, l.body, l.authorization]), [["/auth/register", { ...campos, correo: "otro@correo.com" }, undefined]]);
+  });
+
+  await t.test("token vencido: otra cuenta en el popup bloquea el registro", async (st) => {
+    const { pagina, auth } = await entrarEnModoGoogle(st);
+    await llenar(pagina);
+    await pagina.clock.fastForward("51:00");
+    await pagina.evaluate(() => { globalThis.__correo = "otra@gmail.com"; });
+    await boton(pagina, "Crear cuenta con Google").click();
+    await pagina.getByRole("alert").filter({ hasText: "Elegiste otra cuenta de Google." }).waitFor();
+    assert.deepEqual(await pagina.evaluate(() => globalThis.__parametros), { prompt: "select_account", login_hint: CORREO });
+    assert.deepEqual(auth().map((l) => l.ruta), ["/auth/google"]);
+  });
+
+  await t.test("sin estado (o tras recargar) el registro es el de siempre", async (st) => {
+    const recargado = await entrarEnModoGoogle(st);
+    await recargado.pagina.reload();
+    await boton(recargado.pagina, "Crear cuenta").waitFor();
+    assert.equal(await recargado.pagina.getByText(AVISO).count(), 0);
+
+    const { pagina, auth } = await abrir(st, "/register", (l) =>
+      (l.ruta === "/auth/register" ? { status: 201, data: { usuario: SESION.usuario, correoEnviado: true } } : undefined));
+    await llenar(pagina);
+    await campo(pagina, "Correo electrónico").fill(CORREO);
+    await boton(pagina, "Crear cuenta").click();
+    await pagina.waitForURL(ORIGEN + "/login");
+    const { aceptaTerminos, ...campos } = DATOS;
+    assert.deepEqual(auth().map((l) => [l.ruta, l.body]), [["/auth/register", { ...campos, correo: CORREO }]]);
+  });
 });

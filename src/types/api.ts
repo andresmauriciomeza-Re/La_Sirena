@@ -55,6 +55,11 @@ export interface LoginResponse {
 }
 
 /** Payload de POST /auth/register. */
+/** POST /auth/google/registro: sin correo (sale del ID token de Firebase). */
+export type RegistroGoogleRequest = Omit<RegistroRequest, "correo"> & {
+  aceptaTerminos: boolean;
+};
+
 export interface RegistroRequest {
   tipoDocumento: string;
   numeroDocumento: string;

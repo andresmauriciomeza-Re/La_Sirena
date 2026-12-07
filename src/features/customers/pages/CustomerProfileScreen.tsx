@@ -18,6 +18,7 @@ import {
   sesionIniciadaConGoogle,
   vincularGoogle,
 } from "@/shared/services/authService";
+import { useIdioma } from "@/shared/i18n";
 
 /** Ventana que pide la contraseña antes de vincular o desvincular Google. Va
  *  con el mismo vidrio que "Cambiar contraseña". Al vincular, el popup de
@@ -32,6 +33,7 @@ function ModalContrasenaGoogle({
   onClose: () => void;
   onListo: () => void;
 }) {
+  const { t, tf } = useIdioma();
   const [contrasena, setContrasena] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -93,7 +95,7 @@ function ModalContrasenaGoogle({
           type="button"
           onClick={onClose}
           disabled={enviando}
-          aria-label="Cerrar"
+          aria-label={t("auth.perfilGoogle.cerrar")}
           className={`absolute top-4 right-4 ${AUTH_GLASS_BUTTON_SECONDARY}`}
         >
           <X className="w-5 h-5" />
@@ -113,16 +115,14 @@ function ModalContrasenaGoogle({
               className="text-xl font-bold text-foreground dark:text-white"
               style={{ fontFamily: SERIF }}
             >
-              {vincular ? "Vincular mi cuenta de Google" : "Desvincular mi cuenta de Google"}
+              {t(vincular ? "auth.perfilGoogle.vincular" : "auth.perfilGoogle.tituloDesvincular")}
             </h2>
             <p className="text-sm text-muted-foreground mt-1">
-              {vincular
-                ? "Escribe tu contraseña y luego elige tu cuenta de Google."
-                : "Escribe tu contraseña para confirmar. Cerraremos tu sesión y tendrás que volver a entrar."}
+              {t(vincular ? "auth.perfilGoogle.ayudaVincular" : "auth.perfilGoogle.ayudaDesvincular")}
             </p>
           </div>
           <label className="block text-sm font-semibold text-foreground mb-2 dark:text-white">
-            Contraseña
+            {t("auth.contrasena")}
           </label>
           <PasswordField
             value={contrasena}
@@ -131,14 +131,14 @@ function ModalContrasenaGoogle({
               setError(null);
             }}
             autoComplete="current-password"
-            ariaLabel="Contraseña"
+            ariaLabel={t("auth.contrasena")}
             ariaInvalid={Boolean(error)}
             inputRef={(el) => el?.focus()}
             cls={authInputCls(error ?? undefined, "h-12 w-full")}
           />
           {error && (
             <p role="alert" className="text-sm font-semibold text-red-600 mt-2">
-              {error}
+              {tf(error)}
             </p>
           )}
           <button
@@ -148,8 +148,8 @@ function ModalContrasenaGoogle({
             className="w-full mt-5 py-3 bg-primary text-white font-semibold rounded-xl hover:bg-red-700 active:scale-95 transition-all cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
           >
             {enviando
-              ? (vincular ? "Conectando con Google…" : "Desvinculando…")
-              : (vincular ? "Continuar" : "Desvincular")}
+              ? t(vincular ? "auth.conectandoGoogle" : "auth.perfilGoogle.desvinculando")
+              : t(vincular ? "auth.perfilGoogle.continuar" : "auth.perfilGoogle.desvincular")}
           </button>
           <button
             type="button"
@@ -157,7 +157,7 @@ function ModalContrasenaGoogle({
             disabled={enviando}
             className="w-full py-2.5 max-md:min-h-11 text-sm font-medium text-muted-foreground hover:text-foreground cursor-pointer transition-colors disabled:opacity-60"
           >
-            Cancelar
+            {t("comun.cancelar")}
           </button>
         </form>
       </motion.div>
@@ -220,6 +220,7 @@ export function ClientProfileScreen({
   const [guardando, setGuardando] = useState(false);
   const [showCambiarContrasena, setShowCambiarContrasena] = useState(false);
   const [modalGoogle, setModalGoogle] = useState<"vincular" | "desvincular" | null>(null);
+  const { t } = useIdioma();
   const [correo, setCorreo] = useState(loggedInUser?.correo ?? "sebas@gmail.com");
   const [telefono, setTelefono] = useState(loggedInUser?.telefono ?? "3109876543");
   const [guardado, setGuardado] = useState({
@@ -480,14 +481,14 @@ export function ClientProfileScreen({
               <LogoGoogle className="w-6 h-6 shrink-0" />
               <div className="flex-1 min-w-0">
                 <h3 id="titulo-cuenta-google" className="text-sm font-bold text-foreground">
-                  Cuenta de Google
+                  {t("auth.perfilGoogle.titulo")}
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  {loggedInUser.googleVinculado
-                    ? "Vinculada. Puedes entrar con el botón «Continuar con Google»."
+                  {t(loggedInUser.googleVinculado
+                    ? "auth.perfilGoogle.vinculada"
                     : sesionIniciadaConGoogle()
-                      ? "Tu sesión se inició con Google. Para vincular una cuenta, inicia sesión con tu correo y contraseña."
-                      : "Entra más rápido vinculando tu cuenta de Google."}
+                      ? "auth.perfilGoogle.sesionGoogle"
+                      : "auth.perfilGoogle.invitacion")}
                 </p>
               </div>
               {loggedInUser.googleVinculado ? (
@@ -497,7 +498,7 @@ export function ClientProfileScreen({
                   disabled={editando}
                   className="inline-flex items-center px-4 py-2 max-md:min-h-11 border border-border bg-white dark:bg-card text-foreground text-sm font-semibold rounded-xl hover:bg-muted cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
-                  Desvincular
+                  {t("auth.perfilGoogle.desvincular")}
                 </button>
               ) : !sesionIniciadaConGoogle() ? (
                 <button
@@ -507,7 +508,7 @@ export function ClientProfileScreen({
                   className="inline-flex items-center gap-2 px-4 py-2 max-md:min-h-11 border border-[#dadce0] bg-white text-[#3c4043] text-sm font-medium rounded-xl hover:bg-[#f8f9fa] cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4] focus-visible:ring-offset-2"
                 >
                   <LogoGoogle className="w-4 h-4" />
-                  Vincular mi cuenta de Google
+                  {t("auth.perfilGoogle.vincular")}
                 </button>
               ) : null}
             </div>
@@ -569,7 +570,7 @@ export function ClientProfileScreen({
             const modo = modalGoogle;
             setModalGoogle(null);
             if (modo === "vincular") {
-              toast.success("Cuenta de Google vinculada.");
+              toast.success(t("auth.perfilGoogle.listo"));
               onGoogleVinculado?.();
             } else {
               onGoogleDesvinculado?.(loggedInUser.correo);

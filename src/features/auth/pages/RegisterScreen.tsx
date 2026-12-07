@@ -2,11 +2,16 @@ import type React from "react";
 import type { Screen } from "@/shared/utils/screen";
 import type { Usuario } from "@/features/users/utils/users";
 import type { Cliente } from "@/features/customers/utils/customers";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
+import { RUTAS } from "@/AppRoutes";
+import type { Rol } from "@/features/roles/utils/roles";
+import type { ApiErrorConEstado } from "@/types/api";
+import { crearCompletarInicioSesion } from "@/features/auth/pages/LoginScreen";
 import { filtrarCorreo, filtrarDocumento, filtrarNombre, normalizarNombre as normalizarNombrePersona, MarcaObligatorio, MensajeError, PasswordField, RequisitosContrasena, soloDigitos, validarContrasena, validarCorreo, validarDocumento, validarNombre, validarTelefono } from "@/shared/components/FormInputs";
 import { useValidacionFormulario } from "@/shared/hooks/useFormValidation";
 import { type RegistroConVerificacion } from "@/shared/services/verificationService";
-import { registrarCliente } from "@/shared/services/authService";
+import { correoRegistroGoogle, mensajeErrorGoogle, olvidarRegistroGoogle, precargarGoogle, registrarCliente, registrarConGoogle } from "@/shared/services/authService";
 import { toast } from "sonner";
 import { motion } from "motion/react";
 import { AUTH_GLASS_BUTTON_SECONDARY, AUTH_GLASS_CARD, authInputCls } from "@/shared/styles/authGlass";
@@ -27,6 +32,9 @@ export function RegisterScreen({
   clientes,
   setClientes,
   onRegistrado,
+  roles,
+  onUsuarioNuevo,
+  onLogin,
 }: {
   navigate: (s: Screen) => void;
   usuarios: Usuario[];
@@ -36,18 +44,39 @@ export function RegisterScreen({
   /** Cuenta creada y pendiente de confirmar el correo: App lleva al login con
    *  el correo escrito y el aviso. `correoEnviado` = salió "Confirma tu correo". */
   onRegistrado: (correo: string, correoEnviado: boolean) => void;
+  /** Los tres siguientes son los del login: el registro con Google entra directo. */
+  roles: Rol[];
+  onUsuarioNuevo: (user: Usuario) => void;
+  onLogin: (user: Usuario) => { ok: boolean; mensaje?: string };
 }) {
   // `errores` guarda español (se compara abajo); MensajeError lo traduce al pintar.
   const { t, tf, errorVisible } = useIdioma();
+  // El login mandó el correo de Google en el estado del router y el servicio lo
+  // tiene en memoria. Tras recargar la página queda el registro normal.
+  const location = useLocation();
+  const irARuta = useNavigate();
+  const [correoGoogle] = useState<string | null>(() => {
+    const correo = (location.state as { registroGoogle?: { correo?: string } } | null)?.registroGoogle?.correo;
+    return correo && correo === correoRegistroGoogle() ? correo : null;
+  });
+  const vieneDeGoogle = correoGoogle !== null;
+  const [errorGoogle, setErrorGoogle] = useState<{ texto: string; irAlLogin?: boolean } | null>(null);
+  const enviandoGoogleRef = useRef(false);
+  // Salir de la pantalla es salir del modo Google: se borra el token.
+  useEffect(() => olvidarRegistroGoogle, []);
+  useEffect(() => { if (vieneDeGoogle) precargarGoogle(); }, [vieneDeGoogle]);
   const [form, setForm] = useState({
     name: "",
-    email: "",
+    email: correoGoogle ?? "",
     phone: "",
     docType: "CC",
     docNum: "",
     password: "",
     confirm: "",
   });
+  // Modo Google mientras el correo escrito siga siendo el de la cuenta de Google;
+  // con otro correo es el registro normal, sin perder los demás datos.
+  const modoGoogle = correoGoogle !== null && form.email.replace(/\s/g, "").toLowerCase() === correoGoogle;
   const [loading, setLoading] = useState(false);
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [terminosAceptados, setTerminosAceptados] = useState(false);
@@ -57,6 +86,8 @@ export function RegisterScreen({
       (v: string) => {
         const value = k === "email" ? filtrarCorreo(v) : k === "name" ? filtrarNombre(v) : v;
         setForm((p) => ({ ...p, [k]: value }));
+        // Un aviso del envío anterior no vale para otro correo.
+        if (k === "email") setErrorGoogle(null);
         setErrores((prev) => {
           const next = { ...prev };
           if (k === "email") next.email = "";
@@ -124,7 +155,7 @@ export function RegisterScreen({
       case "name":
         return () => validarNombre(form.name);
       case "email":
-        return () => validarCorreo(form.email);
+        return () => (modoGoogle ? null : validarCorreo(form.email));
       case "phone":
         return () => validarTelefono(form.phone);
       case "password":
@@ -150,13 +181,57 @@ export function RegisterScreen({
           register();
       };
 
+  const completarInicioSesion = crearCompletarInicioSesion({
+    usuarios,
+    roles,
+    onUsuarioNuevo,
+    onLogin,
+    t,
+    tf,
+    alRechazar: (mensaje) => setErrorGoogle(mensaje ? { texto: mensaje } : null),
+  });
+
+  /** Envío en modo Google (los datos ya pasaron las validaciones). */
+  const registrarEnModoGoogle = async (correo: string) => {
+    if (enviandoGoogleRef.current) return;
+    enviandoGoogleRef.current = true;
+    setErrorGoogle(null);
+    setLoading(true);
+    try {
+      const sesion = await registrarConGoogle(correo, {
+        tipoDocumento: form.docType,
+        numeroDocumento: form.docNum.trim(),
+        nombre: normalizarNombrePersona(form.name),
+        telefono: form.phone.trim(),
+        contrasena: form.password,
+        aceptaTerminos: terminosAceptados,
+      });
+      if (sesion) completarInicioSesion(sesion.usuario, correo, "google");
+    } catch (err) {
+      const { code } = err as ApiErrorConEstado;
+      if (code === "DOCUMENTO_DUPLICADO") {
+        const errs = { docNum: mensajeErrorGoogle(err) };
+        setErrores((p) => ({ ...p, ...errs }));
+        validacion.enfocarPrimero(errs);
+      } else {
+        setErrorGoogle({ texto: mensajeErrorGoogle(err), irAlLogin: code === "CORREO_DUPLICADO" });
+      }
+    } finally {
+      enviandoGoogleRef.current = false;
+      setLoading(false);
+    }
+  };
+
   const register = async () => {
     const errs: Record<string, string> = {};
 
     if (!form.name.trim()) errs.name = "El nombre es obligatorio";
     else errs.name = validarNombre(form.name) ?? undefined;
-    if (!form.email) errs.email = "El correo electrónico es obligatorio";
-    else errs.email = validarCorreo(form.email) ?? undefined;
+    // En modo Google el correo viene de la cuenta y lo valida el backend.
+    if (!modoGoogle) {
+      if (!form.email) errs.email = "El correo electrónico es obligatorio";
+      else errs.email = validarCorreo(form.email) ?? undefined;
+    }
     if (!form.phone) errs.phone = "El número de teléfono es obligatorio";
     else errs.phone = validarTelefono(form.phone) ?? undefined;
     if (!form.docType) errs.docType = "Selecciona el tipo de documento";
@@ -179,7 +254,7 @@ export function RegisterScreen({
       if (docDuplicado) errs.docNum = "Este documento ya está registrado";
     }
 
-    if (!errs.email) {
+    if (!modoGoogle && !errs.email) {
       const em = form.email.trim().toLowerCase();
       // Un correo vacío nunca coincide con otro correo vacío: si no, todos los
       // registros sin correo serían "la misma persona".
@@ -202,6 +277,11 @@ export function RegisterScreen({
       // campo inválido (los mensajes ya se pintan desde `errores`).
       validacion.enfocarPrimero(errs);
       if (errs.terminos && !Object.entries(errs).some(([campo, error]) => campo !== "terminos" && error)) terminosRef.current?.focus();
+      return;
+    }
+
+    if (modoGoogle && correoGoogle) {
+      await registrarEnModoGoogle(correoGoogle);
       return;
     }
 
@@ -361,6 +441,23 @@ export function RegisterScreen({
           </h1>
         </div>
 
+        {vieneDeGoogle && (
+          <div className="mb-3 rounded-xl border border-primary/30 bg-primary/5 dark:bg-white/10 px-3 py-2 text-sm text-foreground dark:text-white">
+            <p role="status" className="font-semibold break-words">
+              {modoGoogle ? t("auth.google.aviso", { correo: correoGoogle }) : t("auth.google.avisoSinGoogle")}
+            </p>
+            {modoGoogle && (
+              <p className="mt-1 text-foreground/75 dark:text-white/75">
+                {t("auth.yaTienesCuenta")}
+                <button type="button" onClick={() => navigate("login")} className="text-primary font-semibold underline underline-offset-2 cursor-pointer">
+                  {t("auth.google.iniciaConContrasena")}
+                </button>
+                {t("auth.google.vinculaDesdePerfil")}
+              </p>
+            )}
+          </div>
+        )}
+
         {/* Grid y no `space-y`: hace falta para que los campos puedan COMPARTIR
             fila. Fila 1 = Tipo doc + Numero (grid `3fr_2fr` dentro de una celda
             de ancho completo: Tipo doc mas ancho para que el label del select
@@ -401,7 +498,7 @@ export function RegisterScreen({
                   </option>
                 ))}
               </select>
-              <MensajeError id={validacion.idError("docType")} err={errores.docType} />
+              <MensajeError id={validacion.idError("docType")} err={errores.docType} alerta={vieneDeGoogle} />
             </div>
             <div className="min-w-0">
               <label className="block text-sm font-semibold mb-1 text-foreground dark:text-white whitespace-nowrap">
@@ -420,7 +517,7 @@ export function RegisterScreen({
                 className={authInputCls(errores.docNum, "h-10")}
                 {...validacion.ariaCampo("docNum", errores.docNum)}
               />
-              <MensajeError id={validacion.idError("docNum")} err={errores.docNum} />
+              <MensajeError id={validacion.idError("docNum")} err={errores.docNum} alerta={vieneDeGoogle} />
             </div>
           </div>
           {[
@@ -486,13 +583,14 @@ export function RegisterScreen({
                   placeholder={tf(placeholder)}
                   aria-label={tf(label)}
                   ref={validacion.refCampo(key)}
+                  readOnly={vieneDeGoogle && loading && key === "email"}
                   onBlur={key === "name" ? () => setForm(p => ({ ...p, name: normalizarNombrePersona(p.name) })) : undefined}
                   onKeyDown={teclaEnRegistro(key)}
                   className={authInputCls(errores[key], "h-10")}
                   {...validacion.ariaCampo(key, errores[key])}
                 />
               )}
-              <MensajeError id={validacion.idError(key)} err={key === "email" && errores[key]?.includes("registrado") ? "Este correo ya está registrado" : errores[key]} />
+              <MensajeError id={validacion.idError(key)} err={key === "email" && errores[key]?.includes("registrado") ? "Este correo ya está registrado" : errores[key]} alerta={vieneDeGoogle} />
             </div>
           ))}
 
@@ -522,6 +620,16 @@ export function RegisterScreen({
             setErrores((p) => ({ ...p, terminos: aceptados ? "" : "Debes aceptar los términos y condiciones" }));
           }} />
         </div>
+        {errorGoogle && (
+          <div role="alert" className="mt-2 text-center text-sm font-semibold text-red-600 dark:text-red-400">
+            <p>{tf(errorGoogle.texto)}</p>
+            {errorGoogle.irAlLogin && (
+              <button type="button" onClick={() => navigate("login")} className="text-primary underline underline-offset-2 cursor-pointer max-md:min-h-11">
+                {t("auth.irAIniciar")}
+              </button>
+            )}
+          </div>
+        )}
         <PrimaryBtn
           onClick={register}
           size="md"
@@ -533,7 +641,7 @@ export function RegisterScreen({
           ) : (
             <CheckCircle className="w-4 h-4" />
           )}
-          {loading ? t("auth.creandoCuenta") : t("auth.crearCuenta")}
+          {loading ? t("auth.creandoCuenta") : t(modoGoogle ? "auth.google.crearCuenta" : "auth.crearCuenta")}
         </PrimaryBtn>
 
         <p className="text-center text-sm text-foreground/75 mt-2 dark:text-white/75">
