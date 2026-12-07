@@ -1965,6 +1965,7 @@ function AppContent() {
           esSuperAdmin: perfil.esSuperAdmin === true,
           rolCuentaApi: perfil.rol,
           rolesSesionApi: perfil.roles ?? [],
+          googleVinculado: perfil.googleVinculado ?? existente?.googleVinculado,
         };
         return existente
           ? prev.map(u => u.id === existente.id ? base : u)
@@ -2081,6 +2082,19 @@ function AppContent() {
     );
     // El correo se fija ANTES de navegar: si se hiciera después, LoginScreen
     // ya se habría montado con `initialEmail` vacío y `useState` no lo tomaría.
+    setLoginEmailPre(correo);
+    await logout({ silenciarAviso: true, destino: "login" });
+  };
+
+  /** Refleja en la sesión guardada si la cuenta tiene Google vinculado. */
+  const marcarGoogleVinculado = (vinculado: boolean) => {
+    setUsuarios(prev => prev.map(u => u.id === loggedInUserId ? { ...u, googleVinculado: vinculado } : u));
+  };
+
+  /** Tras desvincular Google el backend invalida las sesiones anteriores:
+   *  se cierra sesión y se pide volver a entrar (correo ya escrito). */
+  const trasDesvincularGoogle = async (correo: string) => {
+    toast.success("Cuenta de Google desvinculada. Inicia sesión de nuevo.");
     setLoginEmailPre(correo);
     await logout({ silenciarAviso: true, destino: "login" });
   };
@@ -2583,12 +2597,15 @@ function AppContent() {
                         telefono: loggedInUser.telefono,
                         tipoDocumento: loggedInUser.tipoDocumento,
                         numeroDocumento: loggedInUser.numeroDocumento,
+                        googleVinculado: loggedInUser.googleVinculado,
                       } : null}
                       loggedInRoleName={loggedInRoleName}
                       isStaff={isStaff}
                       adminHomeScreen={adminHomeScreen}
                       onGuardarPerfil={guardarPerfilBackend}
                       onPasswordSaved={trasCambiarContrasena}
+                      onGoogleVinculado={() => marcarGoogleVinculado(true)}
+                      onGoogleDesvinculado={trasDesvincularGoogle}
                       perfilCargando={perfilEstado === "cargando"}
                       perfilError={perfilEstado === "error" ? perfilErrorMsg : null}
                       onReintentarPerfil={() => void refrescarPerfil()}

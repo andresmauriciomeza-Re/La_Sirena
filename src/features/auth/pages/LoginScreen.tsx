@@ -7,7 +7,7 @@ import { reenviarVerificacion } from "@/shared/services/verificationService";
 import { toast } from "sonner";
 import { useValidacionFormulario } from "@/shared/hooks/useFormValidation";
 import { filtrarCorreo, MensajeError, PasswordField, validarCorreo } from "@/shared/components/FormInputs";
-import { borrarToken, login as loginApi } from "@/shared/services/authService";
+import { borrarToken, googleHabilitado, login as loginApi, loginConGoogle, mensajeErrorGoogle } from "@/shared/services/authService";
 import { AnimatePresence, motion } from "motion/react";
 import { AUTH_GLASS_BUTTON_SECONDARY, AUTH_GLASS_CARD, authInputCls } from "@/shared/styles/authGlass";
 import { ArrowLeft, RefreshCw } from "lucide-react";
@@ -17,6 +17,7 @@ import { PrimaryBtn } from "@/shared/components/buttons/PrimaryButton";
 import { AVATAR_PALETTE } from "@/shared/utils/avatar";
 import { normalizarNombreRol } from "@/shared/utils/roleName";
 import { AuthLayout } from "@/features/auth/components/AuthLayout";
+import { BotonGoogle } from "@/features/auth/components/GoogleButton";
 import { ForgotPasswordModal } from "@/features/auth/components/ForgotPasswordModal";
 import { AceptacionTerminos } from "@/features/auth/components/AcceptTerms";
 import { useIdioma } from "@/shared/i18n";
@@ -38,6 +39,7 @@ export const construirUsuarioLocal = (usuarioApi: UsuarioApi, rolLocal: Rol): Us
     correo: usuarioApi.correo,
     telefono: usuarioApi.telefono ?? "",
     esSuperAdmin: usuarioApi.esSuperAdmin === true,
+    googleVinculado: usuarioApi.googleVinculado === true,
     rolCuentaApi: usuarioApi.rol,
     tipoDocumento: usuarioApi.tipoDocumento ?? (usuarioApi.documento ? "CC" : ""),
     numeroDocumento: usuarioApi.numeroDocumento ?? usuarioApi.documento ?? "",
@@ -83,6 +85,8 @@ export function LoginScreen({
   const [terminosAceptados, setTerminosAceptados] = useState(false);
   const terminosRef = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(false);
+  const [googleCargando, setGoogleCargando] = useState(false);
+  const mostrarGoogle = googleHabilitado();
   const [errors, setErrors] = useState<{
     email?: string;
     password?: string;
@@ -128,6 +132,76 @@ export function LoginScreen({
     return !e.email && !e.password && !e.terminos;
   };
 
+  /** Último paso de CUALQUIER inicio de sesión (contraseña o Google): arma la
+   *  cuenta local, la entrega a App (`onLogin`, que guarda la sesión y navega
+   *  según el rol) y saluda. Devuelve false si el login quedó rechazado. */
+  const completarInicioSesion = (
+    usuarioApi: UsuarioApi,
+    correoIngresado: string,
+    origen: "contrasena" | "google",
+  ): boolean => {
+    // Puente de identidad local; roles y permisos de autorización vienen del API.
+    const correoApi = (usuarioApi.correo || correoIngresado).trim().toLowerCase();
+    const usuarioLocal = usuarios.find(
+      u => u.correo.trim().toLowerCase() === correoApi,
+    );
+    const user = usuarioLocal
+      ? {
+        ...usuarioLocal,
+        esSuperAdmin: usuarioApi.esSuperAdmin === true,
+        rolCuentaApi: usuarioApi.rol,
+        rolesSesionApi: usuarioApi.roles ?? [],
+        googleVinculado: usuarioApi.googleVinculado === true,
+      }
+      : undefined;
+
+    if (user && !user.activo) {
+      borrarToken();
+      if (origen === "contrasena") {
+        setErrors({
+          email: "Credenciales incorrectas",
+          password: "Verifica tu correo y contraseña",
+        });
+      }
+      toast.error(t("auth.v.cuentaInactiva"));
+      return false;
+    }
+
+    let cuenta: Usuario;
+    if (user) {
+      cuenta = user;
+    } else {
+      const rolesApi = usuarioApi.roles ?? [];
+      const rolPrincipalApi = rolesApi.find(r => normalizarNombreRol(r.nombre) === normalizarNombreRol(usuarioApi.rol ?? "")) ?? rolesApi[0];
+      const rolLocal = roles.find(r => normalizarNombreRol(r.nombre) === normalizarNombreRol(rolPrincipalApi?.nombre ?? usuarioApi.rol ?? ""));
+      if (!rolLocal) {
+        borrarToken();
+        toast.error(t("auth.v.sinRolPanel"));
+        return false;
+      }
+      cuenta = { ...construirUsuarioLocal(usuarioApi, rolLocal), rolesSesionApi: rolesApi };
+      onUsuarioNuevo(cuenta);
+    }
+
+    // Navigation and session state are handled by App.tsx.
+    const respuesta = onLogin(cuenta);
+    if (respuesta && respuesta.ok === false) {
+      // El login fue RECHAZADO en App: muestra el motivo y no navega.
+      borrarToken();
+      const mensaje = respuesta.mensaje ?? "Tu cuenta no tiene roles activos. Contacta al administrador.";
+      setRechazo({ texto: mensaje, delServidor: false });
+      toast.error(tf(mensaje));
+      return false;
+    }
+    setRechazo(null);
+    const firstName = cuenta.nombre.split(" ")[0];
+    const saludo = firstName.endsWith("a") ? "auth.bienvenidaNombre" : "auth.bienvenidoNombre";
+    toast.success(t(saludo, { nombre: firstName }), {
+      description: t("auth.ingresadoOk"),
+    });
+    return true;
+  };
+
   const handleLogin = async () => {
     if (!validate()) {
       return;
@@ -138,63 +212,7 @@ export function LoginScreen({
     try {
       const trimmedEmail = email.trim().toLowerCase();
       const { usuario: usuarioApi } = await loginApi(trimmedEmail, password);
-
-      // Puente de identidad local; roles y permisos de autorización vienen del API.
-      const correoApi = (usuarioApi.correo || trimmedEmail).trim().toLowerCase();
-      const usuarioLocal = usuarios.find(
-        u => u.correo.trim().toLowerCase() === correoApi,
-      );
-      const user = usuarioLocal
-        ? {
-          ...usuarioLocal,
-          esSuperAdmin: usuarioApi.esSuperAdmin === true,
-          rolCuentaApi: usuarioApi.rol,
-          rolesSesionApi: usuarioApi.roles ?? [],
-        }
-        : undefined;
-
-      if (user && !user.activo) {
-        borrarToken();
-        setErrors({
-          email: "Credenciales incorrectas",
-          password: "Verifica tu correo y contraseña",
-        });
-        toast.error(t("auth.v.cuentaInactiva"));
-        return;
-      }
-
-      let cuenta: Usuario;
-      if (user) {
-        cuenta = user;
-      } else {
-        const rolesApi = usuarioApi.roles ?? [];
-        const rolPrincipalApi = rolesApi.find(r => normalizarNombreRol(r.nombre) === normalizarNombreRol(usuarioApi.rol ?? "")) ?? rolesApi[0];
-        const rolLocal = roles.find(r => normalizarNombreRol(r.nombre) === normalizarNombreRol(rolPrincipalApi?.nombre ?? usuarioApi.rol ?? ""));
-        if (!rolLocal) {
-          borrarToken();
-          toast.error(t("auth.v.sinRolPanel"));
-          return;
-        }
-        cuenta = { ...construirUsuarioLocal(usuarioApi, rolLocal), rolesSesionApi: rolesApi };
-        onUsuarioNuevo(cuenta);
-      }
-
-      // Navigation and session state are handled by App.tsx.
-      const respuesta = onLogin(cuenta);
-      if (respuesta && respuesta.ok === false) {
-        // El login fue RECHAZADO en App: muestra el motivo y no navega.
-        borrarToken();
-        const mensaje = respuesta.mensaje ?? "Tu cuenta no tiene roles activos. Contacta al administrador.";
-        setRechazo({ texto: mensaje, delServidor: false });
-        toast.error(tf(mensaje));
-        return;
-      }
-      setRechazo(null);
-      const firstName = cuenta.nombre.split(" ")[0];
-      const saludo = firstName.endsWith("a") ? "auth.bienvenidaNombre" : "auth.bienvenidoNombre";
-      toast.success(t(saludo, { nombre: firstName }), {
-        description: t("auth.ingresadoOk"),
-      });
+      completarInicioSesion(usuarioApi, trimmedEmail, "contrasena");
     } catch (err) {
       const status = (err as ApiErrorConEstado).status;
       const mensaje = err instanceof Error ? err.message : "No se pudo conectar con el servidor.";
@@ -216,6 +234,23 @@ export function LoginScreen({
       }
     } finally {
       setLoading(false);
+    }
+  };
+
+  /** "Continuar con Google": popup de Firebase → POST /auth/google → mismo
+   *  cierre que el login con contraseña. Cerrar el popup no es un error. */
+  const handleLoginGoogle = async () => {
+    if (loading || googleCargando) return;
+    setRechazo(null);
+    setCuentaPendiente(false);
+    setGoogleCargando(true);
+    try {
+      const resultado = await loginConGoogle();
+      if (resultado) completarInicioSesion(resultado.usuario, "", "google");
+    } catch (err) {
+      setRechazo({ texto: mensajeErrorGoogle(err), delServidor: false });
+    } finally {
+      setGoogleCargando(false);
     }
   };
 
@@ -370,7 +405,7 @@ export function LoginScreen({
             type="submit"
             size="md"
             className="w-full mt-5 h-12"
-            disabled={loading}
+            disabled={loading || googleCargando}
           >
             {loading ? (
               <RefreshCw className="w-5 h-5 animate-spin" />
@@ -379,8 +414,25 @@ export function LoginScreen({
           </PrimaryBtn>
         </form>
 
+        {mostrarGoogle && (
+          <>
+            <div className="flex items-center gap-3 my-4" role="separator" aria-label={t("auth.o")}>
+              <span className="h-px flex-1 bg-black/10 dark:bg-white/20" />
+              <span className="text-sm text-foreground/75 dark:text-white/75">{t("auth.o")}</span>
+              <span className="h-px flex-1 bg-black/10 dark:bg-white/20" />
+            </div>
+            <BotonGoogle
+              onClick={() => void handleLoginGoogle()}
+              cargando={googleCargando}
+              disabled={loading || googleCargando}
+              texto={t("auth.continuarGoogle")}
+              textoCargando={t("auth.conectandoGoogle")}
+            />
+          </>
+        )}
+
         {rechazo && (
-          <p className="text-center text-sm font-semibold text-red-600 mb-3">
+          <p role="alert" className="text-center text-sm font-semibold text-red-600 mb-3">
             {rechazo.delServidor ? errorVisible(rechazo.texto) : tf(rechazo.texto)}
           </p>
         )}

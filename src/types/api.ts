@@ -43,6 +43,8 @@ export interface UsuarioApi {
   tipoDocumento?: string;
   telefono?: string;
   esSuperAdmin?: boolean;
+  /** La cuenta tiene un Google vinculado (login con Google disponible). */
+  googleVinculado?: boolean;
   permisos?: PermisoApi[];
   roles?: RolSesionApi[];
 }
