@@ -32,20 +32,31 @@ export function PaginadorGrande({
   const { t } = useIdioma();
   const ref = useRef<HTMLElement>(null);
   const paginas = Math.max(1, Math.ceil(total / REGISTROS_POR_PAGINA));
+  // Un filtro o una búsqueda cambian el total: se suelta el alto reservado.
+  useEffect(() => {
+    const cuerpo = ref.current?.parentElement?.querySelector<HTMLElement>(".pn-hoja__cuerpo, .pn-lista");
+    if (cuerpo) cuerpo.style.minHeight = "";
+  }, [total]);
   if (total === 0) return null;
 
   const cuenta = total === 1 ? t("comun.unRegistro") : t("comun.registros", { total });
+  /** Cambia de página SIN mover la vista: antes se llamaba scrollIntoView sobre la
+   *  lista y la página saltaba hacia abajo, tapando el título bajo el encabezado
+   *  fijo. El foco se queda en el botón pulsado (para seguir con el teclado); el
+   *  cambio se anuncia con la región aria-live de «Página X de Y». */
   const ir = (destino: number) => {
+    const caja = ref.current;
+    // Reserva el alto actual de la lista para que una página con menos filas
+    // (la última) no suba el paginador ni cambie el alto de la página.
+    const cuerpo = caja?.parentElement?.querySelector<HTMLElement>(".pn-hoja__cuerpo, .pn-lista");
+    if (cuerpo) cuerpo.style.minHeight = `${Math.max(cuerpo.offsetHeight, parseFloat(cuerpo.style.minHeight) || 0)}px`;
     onCambiar(destino);
-    // El foco y la vista vuelven al comienzo de la lista.
+    // Si el botón pulsado queda deshabilitado (primera o última página), el
+    // navegador suelta el foco: pasa al otro botón, sin desplazar la vista.
     requestAnimationFrame(() => {
-      const contenedor = ref.current?.parentElement;
-      const lista = contenedor?.querySelector<HTMLElement>("[data-paginador-inicio]")
-        ?? contenedor?.querySelector<HTMLElement>(".pn-lista");
-      if (!lista) return;
-      lista.tabIndex = -1;
-      lista.focus({ preventScroll: true });
-      lista.scrollIntoView({ block: "start" });
+      const activo = document.activeElement as HTMLButtonElement | null;
+      if (activo && caja?.contains(activo) && !activo.disabled) return;
+      caja?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus({ preventScroll: true });
     });
   };
 

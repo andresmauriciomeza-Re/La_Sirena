@@ -1,73 +1,35 @@
-import { Check, ChevronDown } from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/shared/components/ui/dropdown-menu";
-import { useIdioma, type Idioma } from "@/shared/i18n";
+import { cn } from "@/shared/components/ui/utils";
+import { useIdioma } from "@/shared/i18n";
 
-// Banderas en SVG: en Windows los emojis de bandera no se ven.
-function BanderaCO() {
-  return (
-    <svg viewBox="0 0 24 16" width="1.5em" height="1em" aria-hidden="true" className="shrink-0 rounded-sm">
-      <rect width="24" height="8" fill="#FCD116" />
-      <rect y="8" width="24" height="4" fill="#003893" />
-      <rect y="12" width="24" height="4" fill="#CE1126" />
-    </svg>
-  );
-}
-
-function BanderaUS() {
-  return (
-    <svg viewBox="0 0 24 16" width="1.5em" height="1em" aria-hidden="true" className="shrink-0 rounded-sm">
-      <rect width="24" height="16" fill="#fff" />
-      {[0, 2, 4, 6, 8, 10, 12].map((i) => (
-        <rect key={i} y={(i * 16) / 13} width="24" height={16 / 13} fill="#B22234" />
-      ))}
-      <rect width="11" height={(7 * 16) / 13} fill="#3C3B6E" />
-      {[1.5, 4.3, 7.1].flatMap((y) =>
-        [1.5, 4.2, 6.9, 9.6].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="0.6" fill="#fff" />),
-      )}
-    </svg>
-  );
-}
-
-/** Cada idioma se nombra en su propia lengua, por eso no se traduce. */
-const IDIOMAS: { id: Idioma; nombre: string; Bandera: () => React.JSX.Element }[] = [
-  { id: "es", nombre: "Español", Bandera: BanderaCO },
-  { id: "en", nombre: "English", Bandera: BanderaUS },
-];
-
-/** Botón con la bandera del idioma actual que abre el menú Español / English. */
-export function LanguageSelector({ className }: { className: string }) {
+/** Interruptor ES / EN. Usa el mismo estado, la misma función (`setIdioma`) y la
+ *  misma persistencia que el antiguo desplegable (proveedor de idioma).
+ *  Es el MISMO componente en el panel, la tienda y las pantallas de acceso:
+ *  `className` solo posiciona o ajusta el alto (p. ej. `absolute top-3 right-3`). */
+export function LanguageSelector({ className }: { className?: string }) {
   const { idioma, setIdioma, t } = useIdioma();
-  const actual = IDIOMAS.find((i) => i.id === idioma) ?? IDIOMAS[0];
+  const ingles = idioma === "en";
   return (
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger
-        type="button"
-        className={className}
-        aria-label={t("comun.idioma.cambiar", { idioma: actual.nombre })}
-      >
-        <actual.Bandera />
-        <span>{actual.id.toUpperCase()}</span>
-        <ChevronDown className="w-4 h-4 shrink-0" aria-hidden="true" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="z-[100] min-w-40">
-        {IDIOMAS.map(({ id, nombre, Bandera }) => (
-          <DropdownMenuItem
-            key={id}
-            lang={id}
-            onSelect={() => setIdioma(id)}
-            className="gap-2.5 py-2.5 text-base cursor-pointer"
-          >
-            <Bandera />
-            <span className="flex-1">{nombre}</span>
-            {id === idioma && <Check className="w-4 h-4" aria-hidden="true" />}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <button
+      type="button"
+      role="switch"
+      aria-checked={ingles}
+      aria-label={t("comun.idioma.cambiar")}
+      onClick={() => setIdioma(ingles ? "es" : "en")}
+      className={cn(
+        "relative inline-grid grid-cols-2 items-center h-11 w-[5.5rem] shrink-0 p-1 rounded-full border-2 border-[#D8CFC4] dark:border-white/30 bg-white dark:bg-card text-sm font-semibold leading-none cursor-pointer select-none transition-colors hover:bg-[#FAF6F1] dark:hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#991B1B] focus-visible:ring-offset-2",
+        className,
+      )}
+    >
+      {/* Marca de la posición activa: se desliza entre ES y EN. */}
+      <span
+        aria-hidden="true"
+        className={cn(
+          "absolute top-1 bottom-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-[#991B1B] shadow-sm transition-transform duration-200 motion-reduce:transition-none",
+          ingles && "translate-x-full",
+        )}
+      />
+      <span aria-hidden="true" lang="es" className={cn("relative z-10 text-center transition-colors", ingles ? "text-[#44403C] dark:text-white/80" : "text-white")}>ES</span>
+      <span aria-hidden="true" lang="en" className={cn("relative z-10 text-center transition-colors", ingles ? "text-white" : "text-[#44403C] dark:text-white/80")}>EN</span>
+    </button>
   );
 }

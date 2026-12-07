@@ -1815,7 +1815,7 @@ export function GestionProductosScreen({
         {/* Cabecera fija: no crece ni genera scroll */}
         <div className="shrink-0 bg-card border-b border-border px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="min-w-0">
-            <h1 className="text-2xl font-semibold text-foreground" style={{ fontFamily: SERIF, letterSpacing: "-0.01em" }}>Agregar un producto</h1>
+            <h1 className="text-2xl font-semibold text-foreground" style={{ fontFamily: SERIF, letterSpacing: "-0.01em" }}>{textoUi("panel.crear.producto")}</h1>
             <p className="text-xs text-muted-foreground mt-0.5">Completa los datos del producto y su ficha técnica</p>
           </div>
           <div className="flex flex-wrap gap-3">
@@ -2787,7 +2787,7 @@ export function GestionProductosScreen({
                 icono={Plus}
                 onClick={abrirAlta}
               >
-                Agregar un producto
+                {textoUi("panel.crear.producto")}
               </BotonAccion>
             )}
           </>
@@ -2831,7 +2831,7 @@ export function GestionProductosScreen({
           <EsqueletoTarjetas texto="Cargando los productos…" />
         ) : filtered.length === 0 ? (
           productos.length === 0 ? (
-            <VacioEstado icono={Package} titulo="Todavía no hay productos" accion={canCreate && <BotonAccion variante="principal" icono={Plus} onClick={abrirAlta}>Agregar un producto</BotonAccion>}>
+            <VacioEstado icono={Package} titulo="Todavía no hay productos" accion={canCreate && <BotonAccion variante="principal" icono={Plus} onClick={abrirAlta}>{textoUi("panel.crear.producto")}</BotonAccion>}>
               Agrega el primero para mostrarlo en el menú.
             </VacioEstado>
           ) : (

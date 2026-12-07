@@ -24,6 +24,7 @@ import { NuevoProveedorModal } from "@/features/purchase-orders/components/NewSu
 import { CrearInsumoCompraModal } from "@/features/purchases/components/CreatePurchaseSupplyModal";
 import { CrearProductoModal } from "@/features/products/components/CreateProductModal";
 import { ConfirmModal } from "@/features/purchase-orders/components/ConfirmModal";
+import { useIdioma } from "@/shared/i18n";
 
 export function OrdenModal({
   mode, orden, proveedores, insumos, productos, categorias, tipo = "orden", fullPage = false, onClose, onGuardar, onNuevoProveedor,
@@ -59,6 +60,7 @@ export function OrdenModal({
   onCrearProducto?: (prod: Producto) => Promise<Producto>;
   initialItems?: OrdenItem[];
 }) {
+  const { t } = useIdioma();
   const isView = mode === "view";
   const isCompra = tipo === "compra";
   const isPage = fullPage;
@@ -594,7 +596,7 @@ export function OrdenModal({
                     style={{ fontFamily: SERIF, letterSpacing: "-0.01em" }}
                   >
                     {mode === "create"
-                      ? (isCompra ? "Nueva Compra" : "Hacer un pedido")
+                      ? (isCompra ? t("panel.crear.compra") : t("panel.crear.ordenCompra"))
                       : mode === "edit" ? `Cambiar el pedido ${orden?.id}` : `Orden ${orden?.id}`}
                   </h3>
                   {subtitulo && (

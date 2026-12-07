@@ -17,6 +17,7 @@ import { type Rol, MENU_TREE, KEY, adaptarRolApi, mensajeError, type AccesosMap 
 import { EditorCargo } from "@/features/roles/components/RoleEditor";
 import { DetalleCargo } from "@/features/roles/components/RoleDetail";
 import { type Celda, listaY } from "@/features/roles/utils/roles";
+import { useIdioma } from "@/shared/i18n";
 
 const SERIF = "var(--font-titulo)";
 
@@ -119,6 +120,7 @@ export function GestionConfigScreen({
   /** Lleva a la pantalla de Empleados (botón «Ir a Empleados»). */
   onIrAEmpleados?: () => void;
 }) {
+  const { t } = useIdioma();
   const { roles, setRoles, cargando, errorCarga, page, setPage, search, setSearch, cargarRoles, filtered, paged } = useRoles(canVer);
   const [showCreate, setShowCreate]= useState(false);
   const [editItem,   setEditItem]  = useState<Rol | null>(null);
@@ -284,7 +286,7 @@ export function GestionConfigScreen({
 
   if (showCreate && canCreate) {
     return (
-      <EditorCargo key="create" title="Crear un cargo nuevo"
+      <EditorCargo key="create" title={t("panel.crear.rol")}
         initialNombre="" initialDesc="" initialActivo={true} initialAccesos={{}}
         roles={roles} accesosPropios={accesosPropios}
         onClose={() => setShowCreate(false)} onSave={handleCreate}
@@ -318,7 +320,7 @@ export function GestionConfigScreen({
         descripcion="Cada cargo dice qué partes del sistema puede usar una persona"
         acciones={canCreate && (
           <BotonAccion variante="principal" icono={Plus} onClick={() => setShowCreate(true)}>
-            Crear un cargo nuevo
+            {t("panel.crear.rol")}
           </BotonAccion>
         )}
       />
@@ -348,8 +350,8 @@ export function GestionConfigScreen({
           </AvisoBanner>
         ) : paged.length === 0 ? (
           roles.length === 0 ? (
-            <VacioEstado icono={Lock} titulo="Todavía no hay cargos" accion={canCreate && <BotonAccion variante="principal" icono={Plus} onClick={() => setShowCreate(true)}>Crear un cargo nuevo</BotonAccion>}>
-              Crea el primero con el botón «Crear un cargo nuevo».
+            <VacioEstado icono={Lock} titulo="Todavía no hay cargos" accion={canCreate && <BotonAccion variante="principal" icono={Plus} onClick={() => setShowCreate(true)}>{t("panel.crear.rol")}</BotonAccion>}>
+              Crea el primero con el botón «{t("panel.crear.rol")}».
             </VacioEstado>
           ) : (
             <SinResultados icono={Lock} busqueda={search} sinTexto="No hay cargos con ese filtro" onLimpiar={() => { setSearch(""); setPage(1); }} />

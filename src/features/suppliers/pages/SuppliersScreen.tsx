@@ -88,6 +88,7 @@ import type { OrdenCompra, GestionCompra } from "@/features/purchase-orders/util
 import { useSuppliers } from "@/features/suppliers/hooks/useSuppliers";
 import type { Supplier, SupplierStatus } from "@/features/suppliers/utils/suppliers";
 import { DetalleContenido } from "@/features/suppliers/components/SupplierDetailContent";
+import { useIdioma } from "@/shared/i18n";
 
 /** 409/400 del servidor: NIT, documento y correo repetidos se pintan bajo su
     campo; el resto va en un toast (p. ej. "…tiene historial. Desactívalo." al borrar). */
@@ -146,6 +147,7 @@ export function SuppliersScreen({
   errorCarga,
   onReintentar,
 }: SuppliersScreenProps) {
+  const { t } = useIdioma();
   const { suppliers, setSuppliers, search, setSearch, setPage, filtered, pageActual, paged } = useSuppliers(proveedoresProp, setProveedoresProp);
   /** "Guardando…" mientras habla la API: bloquea el doble clic. */
   const [guardando, setGuardando] = useState(false);
@@ -471,7 +473,7 @@ export function SuppliersScreen({
           </BotonRuta>
           <div className="pn-recuadro">
             <EncabezadoPagina
-              titulo={enAlta ? "Agregar un proveedor" : `Cambiar datos de ${editItem?.nombre ?? ""}`}
+              titulo={enAlta ? t("panel.crear.proveedor") : `Cambiar datos de ${editItem?.nombre ?? ""}`}
             />
             <div className="grid">
               <div className="pn-prov-tipo">
@@ -565,7 +567,7 @@ export function SuppliersScreen({
         descripcion="Las empresas y personas que le venden a La Sirena, con su teléfono para llamarlos"
         acciones={canCreate && (
           <BotonAccion variante="principal" icono={Plus} onClick={() => { setForm(emptySupplier()); setShowCreate(true); }}>
-            Agregar un proveedor
+            {t("panel.crear.proveedor")}
           </BotonAccion>
         )}
       />
@@ -593,7 +595,7 @@ export function SuppliersScreen({
           </AvisoBanner>
         ) : filtered.length === 0 ? (
           suppliers.length === 0 ? (
-            <VacioEstado icono={Truck} titulo="Todavía no hay proveedores" accion={canCreate && <BotonAccion variante="principal" icono={Plus} onClick={() => { setForm(emptySupplier()); setShowCreate(true); }}>Agregar un proveedor</BotonAccion>}>
+            <VacioEstado icono={Truck} titulo="Todavía no hay proveedores" accion={canCreate && <BotonAccion variante="principal" icono={Plus} onClick={() => { setForm(emptySupplier()); setShowCreate(true); }}>{t("panel.crear.proveedor")}</BotonAccion>}>
               Agrega a quien le vende a la pizzería.
             </VacioEstado>
           ) : (

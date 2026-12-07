@@ -825,14 +825,14 @@ export function GestionInsumosScreen({ canCreate = true, canEdit = true, canDele
   const campoBloqueado = "bg-muted/50 text-muted-foreground cursor-not-allowed";
 
   return (
-    <div className="pn-contenido supplies-admin">
+    <div className="pn-contenido supplies-admin pn-insumos">
       <EncabezadoPagina
         titulo="Insumos"
         descripcion="Inventario y existencias de bodega"
         acciones={
           <>
             <BotonAccion icono={Download} onClick={exportExcel}>Exportar Excel</BotonAccion>
-            {canCreate && <BotonAccion variante="principal" icono={Plus} onClick={openCreate}>Agregar insumo</BotonAccion>}
+            {canCreate && <BotonAccion variante="principal" icono={Plus} onClick={openCreate}>{textoUi("panel.crear.insumo")}</BotonAccion>}
           </>
         }
       />
@@ -915,7 +915,7 @@ export function GestionInsumosScreen({ canCreate = true, canEdit = true, canDele
           </AvisoBanner>
         ) : paged.length === 0 ? (
           insumos.length === 0 ? (
-            <VacioEstado icono={Package} titulo="Todavía no hay insumos" accion={canCreate && <BotonAccion variante="principal" icono={Plus} onClick={openCreate}>Agregar un insumo</BotonAccion>}>
+            <VacioEstado icono={Package} titulo="Todavía no hay insumos" accion={canCreate && <BotonAccion variante="principal" icono={Plus} onClick={openCreate}>{textoUi("panel.crear.insumo")}</BotonAccion>}>
               Agrega el primero para llevar la cuenta de la bodega.
             </VacioEstado>
           ) : (
@@ -974,7 +974,7 @@ export function GestionInsumosScreen({ canCreate = true, canEdit = true, canDele
               <DevolverFoco />
               <div className="pn-modal__cab">
                 <Dialog.Title className="pn-modal__titulo">
-                  {editingId ? `Cambiar «${nombre}»` : "Agregar un insumo"}
+                  {editingId ? `Cambiar «${nombre}»` : textoUi("panel.crear.insumo")}
                 </Dialog.Title>
               </div>
 

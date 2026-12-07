@@ -31,6 +31,7 @@ import { useEmployees } from "@/features/employees/hooks/useEmployees";
 import { type Empleado, mensajeError } from "@/features/employees/utils/employees";
 import { ordenarContrataciones } from "@/features/employees/utils/employees";
 import { DevolverFoco } from "@/shared/components/panel/ConfirmDialog";
+import { useIdioma } from "@/shared/i18n";
 
 const SERIF = "var(--font-titulo)";
 const MONO  = "var(--font-texto)";
@@ -51,6 +52,7 @@ export function GestionEmpleadosScreen({
   canEdit?: boolean;
   correoSesion?: string;
 }) {
+  const { t } = useIdioma();
   const [search,      setSearch]    = useState("");
   const [filterEstado,setFiltro]    = useState("todos");
   const [editErrors,  setEditErrors] = useState<Record<string, string | undefined>>({});
@@ -572,7 +574,7 @@ export function GestionEmpleadosScreen({
             <Dialog.Overlay className="pn-dialogo-fondo" />
             <Dialog.Content className="pn-modal pn-modal--medio pn-modal--compacto" aria-describedby={undefined}>
               <DevolverFoco />
-              <div className="pn-modal__cab"><Dialog.Title className="pn-modal__titulo">Agregar un empleado</Dialog.Title></div>
+              <div className="pn-modal__cab"><Dialog.Title className="pn-modal__titulo">{t("panel.crear.empleado")}</Dialog.Title></div>
               <div className="grid gap-5">
                 <SeccionFormulario titulo="Datos de la persona">
                   <div className="pn-grilla pn-grilla--dos pn-campos-identidad pn-campos-identidad--cinco">
@@ -878,7 +880,7 @@ export function GestionEmpleadosScreen({
               Nuevo contrato a alguien que ya trabajó
             </BotonAccion>}
             {canCreate && <BotonAccion variante="principal" icono={UserPlus} onClick={() => { resetCreate(); setShowCreate(true); }}>
-              Agregar un empleado
+              {t("panel.crear.empleado")}
             </BotonAccion>}
           </>
         }
@@ -926,7 +928,7 @@ export function GestionEmpleadosScreen({
           </AvisoBanner>
         ) : paged.length === 0 ? (
           empleados.length === 0 ? (
-            <VacioEstado icono={Users} titulo="Todavía no hay empleados" accion={canCreate && <BotonAccion variante="principal" icono={UserPlus} onClick={() => { resetCreate(); setShowCreate(true); }}>Agregar un empleado</BotonAccion>}>
+            <VacioEstado icono={Users} titulo="Todavía no hay empleados" accion={canCreate && <BotonAccion variante="principal" icono={UserPlus} onClick={() => { resetCreate(); setShowCreate(true); }}>{t("panel.crear.empleado")}</BotonAccion>}>
               Agrega el primero para verlo aquí.
             </VacioEstado>
           ) : (

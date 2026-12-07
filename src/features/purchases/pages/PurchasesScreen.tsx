@@ -36,6 +36,7 @@ import { usePurchases } from "@/features/purchases/hooks/usePurchases";
 import { TablaItemsFactura } from "@/features/purchases/components/InvoiceItemsTable";
 import { CompraForm } from "@/features/purchases/components/PurchaseForm";
 import { fmtCOP, type ItemFactura, type NuevaCompraData } from "@/features/purchases/utils/purchases";
+import { useIdioma } from "@/shared/i18n";
 
 // ─── CONTROL DE STOCK DE LAS COMPRAS ─────────────────────────────────────────
 // Las funciones de inventario (sumar/revertir stock) viven en
@@ -210,6 +211,7 @@ export function GestionCompraScreen({
   canEdit = true,
   canExportExcel = true,
 }: Props) {
+  const { t } = useIdioma();
   const { search, setSearch, setPage, chipEstado, setChipEstado, getOrden, filtered, pageActual, paged } = usePurchases(ordenes, gestiones);
   const [detail, setDetail]   = useState<GestionCompra | null>(null);
   /** Confirmación de ANULACIÓN: es el ÚNICO cambio de estado que existe en
@@ -421,7 +423,7 @@ export function GestionCompraScreen({
         acciones={
           <>
             {canExportExcel && <BotonAccion icono={Download} onClick={handleDownload}>Descargar en Excel</BotonAccion>}
-            {canCreate && <BotonAccion variante="principal" icono={Plus} onClick={onNuevaCompra}>Anotar una factura</BotonAccion>}
+            {canCreate && <BotonAccion variante="principal" icono={Plus} onClick={onNuevaCompra}>{t("panel.crear.compra")}</BotonAccion>}
           </>
         }
       />
@@ -458,8 +460,8 @@ export function GestionCompraScreen({
           </AvisoBanner>
         ) : paged.length === 0 ? (
           gestiones.length === 0 ? (
-            <VacioEstado icono={Package} titulo="Todavía no hay facturas" accion={canCreate && <BotonAccion variante="principal" icono={Plus} onClick={onNuevaCompra}>Anotar una factura</BotonAccion>}>
-              Se anotan cuando llega mercancía: desde una orden de compra o con «Anotar una factura».
+            <VacioEstado icono={Package} titulo="Todavía no hay facturas" accion={canCreate && <BotonAccion variante="principal" icono={Plus} onClick={onNuevaCompra}>{t("panel.crear.compra")}</BotonAccion>}>
+              Se anotan cuando llega mercancía: desde una orden de compra o con «{t("panel.crear.compra")}».
             </VacioEstado>
           ) : (
             <SinResultados icono={Package} busqueda={search} sinTexto="No hay facturas con ese filtro" onLimpiar={() => { setSearch(""); setChipEstado("todas"); setPage(1); }} />

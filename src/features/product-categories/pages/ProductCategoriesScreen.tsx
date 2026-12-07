@@ -34,6 +34,7 @@ import { useProductCategories } from "@/features/product-categories/hooks/usePro
 import type { CategoriaProducto, EstadoCategoria } from "@/features/product-categories/utils/product-categories";
 import { estadoDe } from "@/features/product-categories/utils/product-categories";
 import { DevolverFoco } from "@/shared/components/panel/ConfirmDialog";
+import { useIdioma } from "@/shared/i18n";
 
 /** Opciones de la pill de estado: mismos colores que Proveedores/Usuarios. Se
     usan en el selector del listado y, en solo lectura (Ver detalle y modal de
@@ -108,6 +109,7 @@ const mensajeError = (error: unknown, fallback: string) =>
   error instanceof Error && error.message ? error.message : fallback;
 
 export function CategoriaProductoScreen({ categorias, cargando = false, errorCarga, onReintentar, onCrear, onEditar, onCambiarEstado, onEliminar, canCreate = true, canEdit = true, canDelete = true }: Props) {
+  const { t } = useIdioma();
   const { search, setSearch, page, setPage, filtered, totalPages, paged } = useProductCategories(categorias);
   // Evita el doble envío mientras una petición está en curso (sin cambio visual).
   const [guardando, setGuardando] = useState(false);
@@ -352,7 +354,7 @@ export function CategoriaProductoScreen({ categorias, cargando = false, errorCar
           <Dialog.Content className="pn-modal pn-modal--formulario pn-modal--ancho" aria-describedby={undefined}>
             <DevolverFoco />
             <div className="pn-modal__cab">
-              <Dialog.Title className="pn-modal__titulo">{e ? `Cambiar «${e.nombre}»` : "Agregar una categoría"}</Dialog.Title>
+              <Dialog.Title className="pn-modal__titulo">{e ? `Cambiar «${e.nombre}»` : t("panel.crear.categoria")}</Dialog.Title>
             </div>
             <div className="grid gap-5">
               <div className="pn-dos-columnas">
@@ -516,7 +518,7 @@ export function CategoriaProductoScreen({ categorias, cargando = false, errorCar
       <EncabezadoPagina
         titulo="Categoría Productos"
         descripcion="Los grupos en que se ordena el menú de la página: pizzas, lasañas, bebidas…"
-        acciones={canCreate && <BotonAccion variante="principal" icono={Plus} onClick={abrirCrear}>Agregar una categoría</BotonAccion>}
+        acciones={canCreate && <BotonAccion variante="principal" icono={Plus} onClick={abrirCrear}>{t("panel.crear.categoria")}</BotonAccion>}
       />
 
       {cargando ? (
@@ -546,7 +548,7 @@ export function CategoriaProductoScreen({ categorias, cargando = false, errorCar
           <HojaListado listado="categorias" paginacion={<PaginadorGrande pagina={Math.min(page, Math.max(1, totalPages))} total={filtered.length} onCambiar={setPage} />}>
             {filtered.length === 0 ? (
               categorias.length === 0 ? (
-                <VacioEstado icono={IconoTag} titulo="Todavía no hay categorías" accion={canCreate && <BotonAccion variante="principal" icono={Plus} onClick={abrirCrear}>Agregar una categoría</BotonAccion>}>
+                <VacioEstado icono={IconoTag} titulo="Todavía no hay categorías" accion={canCreate && <BotonAccion variante="principal" icono={Plus} onClick={abrirCrear}>{t("panel.crear.categoria")}</BotonAccion>}>
                   Sirven para ordenar los productos del menú.
                 </VacioEstado>
               ) : (

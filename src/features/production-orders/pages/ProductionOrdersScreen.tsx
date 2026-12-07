@@ -73,6 +73,7 @@ import { hoyLocal, siguienteOrdenId } from "@/features/production-orders/utils/p
 import { VentanaAccesible } from "@/shared/components/panel/ConfirmDialog";
 import { VentanaDetalle } from "@/shared/components/panel/DetailData";
 import { Asterisco, LeyendaObligatorio, TextoError } from "@/shared/components/panel/FormField";
+import { useIdioma } from "@/shared/i18n";
 
 const SERIF = "var(--font-titulo)";
 
@@ -436,6 +437,7 @@ export function OrdenProduccionScreen({
       `setOrdenAAbrir`. */
   setDetalleOrdenAAbrir?: Dispatch<SetStateAction<string | null>>;
 }) {
+  const { t } = useIdioma();
   const { search, setSearch, filtroTipo, setFiltroTipo, filtroEstado, setFiltroEstado, page, setPage, filtradas } = useProductionOrders(ordenes);
   const [showCreate, setShowCreate] = useState(false);
   const [editItem, setEditItem] = useState<OrdenProduccion | null>(null);
@@ -1348,7 +1350,7 @@ export function OrdenProduccionScreen({
                 icono={Plus}
                 onClick={abrirNueva}
               >
-                Mandar a preparar
+                {t("panel.crear.ordenProduccion")}
               </BotonAccion>
             )}
           </>
@@ -1411,7 +1413,7 @@ export function OrdenProduccionScreen({
           <>
             {enCocina.length + porEmpezar.length + terminadasHoy.length === 0 && (!verOtras || (hayFiltro && filtradas.length === 0)) && (
               ordenes.length === 0 ? (
-                <VacioEstado icono={ChefHat} titulo="Todavía no hay órdenes de producción" accion={canCreate && <BotonAccion variante="principal" icono={Plus} onClick={abrirNueva}>Mandar a preparar</BotonAccion>}>
+                <VacioEstado icono={ChefHat} titulo="Todavía no hay órdenes de producción" accion={canCreate && <BotonAccion variante="principal" icono={Plus} onClick={abrirNueva}>{t("panel.crear.ordenProduccion")}</BotonAccion>}>
                   Cuando llegue un pedido o mandes a preparar algo, aparecerá aquí.
                 </VacioEstado>
               ) : hayFiltro && filtradas.length === 0 ? (
@@ -1502,7 +1504,7 @@ export function OrdenProduccionScreen({
       {/* ── Modal: Crear ── */}
       <AnimatePresence>
         {showCreate && Modal({
-          title: "Mandar a preparar",
+          title: t("panel.crear.ordenProduccion"),
           onClose: () => setShowCreate(false),
           onConfirm: handleCreate,
           label: "Mandar a la cocina",
