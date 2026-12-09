@@ -128,7 +128,7 @@ export interface OrdenProduccion {
 }
 
 
-export const INPUT_LINEA_CLS = "w-full h-[2.875rem] px-3 bg-muted border border-border text-base text-foreground rounded-[0.875rem] focus:outline-none focus:ring-2 focus:ring-primary/30";
+export const INPUT_LINEA_CLS = "pn-linea-campo w-full h-[2.875rem] px-3 bg-white border border-[var(--pn-borde-campo)] text-base text-foreground rounded-[0.875rem] focus:outline-none focus:ring-2 focus:ring-primary/30";
 
 /** Tiempo fijo de una orden "Pedido de cliente": el plato solo pasa por el
     horno. El `tiempoPreparacion` de la ficha técnica es de "Preparación en

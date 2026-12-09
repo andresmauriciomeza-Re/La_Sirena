@@ -11,7 +11,7 @@ import type { ApiErrorConEstado } from "@/types/api";
 import { estadoDeProducto, productoDisponible } from "@/shared/utils/catalog";
 import { HORA_APERTURA, HORA_CIERRE, HORA_ULTIMA_RECOGIDA, MINUTOS_RECOGIDA, formatearHora, minutosDeHora } from "@/shared/utils/time";
 import { filtrarNombre, normalizarNombre as normalizarNombrePersona, MarcaObligatorio, soloDigitos, validarDocumento, validarNombre, validarTelefonoOpcional } from "@/shared/components/FormInputs";
-import { BloqueQrPago, CargaComprobanteCheckout, PAYMENT_INFO, useQrPago } from "@/shared/components/TransferPaymentStep";
+import { BloqueQrPago, CargaComprobanteCheckout, PAYMENT_INFO } from "@/shared/components/TransferPaymentStep";
 import { DIRECCION_LOCAL, aperturaRecogidaTexto, cierreRecogidaTexto } from "@/shared/utils/storeInfo";
 import { SERIF, MONO } from "@/shared/utils/fonts";
 import { ArrowLeft, ArrowRight, CheckCircle, CreditCard, MapPin, Minus, Phone, Plus, RefreshCw, ShoppingBag, Trash2, X } from "lucide-react";
@@ -277,7 +277,6 @@ export function CartScreen({
   // QR de pago de la cuenta elegida (Nequi o Bancolombia). Se genera en el
   // cliente para que el recuadro funcione sin depender de ningún servicio
   // externo; si falla, el recuadro muestra el mensaje de reserva.
-  const qrDataUrl = useQrPago(payment, subtotal);
 
   const validarHoraRecogida = () => {
     if (sinHorariosHoy) return "Ya no hay horarios disponibles para hoy.";
@@ -943,7 +942,7 @@ export function CartScreen({
                         {PAYMENT_INFO[payment]?.lines.map((linea) => <p key={linea} className="text-sm font-medium text-foreground">{linea}</p>)}
                         <p className="mt-2 text-sm text-muted-foreground">Llave de la cuenta: <strong className="text-foreground">{PAYMENT_INFO[payment]?.llave}</strong></p>
                       </div>
-                      <BloqueQrPago payment={payment} monto={subtotal} qrDataUrl={qrDataUrl} />
+                      <BloqueQrPago payment={payment} monto={subtotal} />
                     </div>
 
                     <div

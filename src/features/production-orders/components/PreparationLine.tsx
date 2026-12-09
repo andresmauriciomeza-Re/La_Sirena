@@ -93,34 +93,44 @@ export function LineaPreparacion({
 
   return (
     <div className="p-6 border border-border rounded-[1.125rem] bg-card space-y-3">
-      <div className="grid grid-cols-1 sm:grid-cols-[1fr_200px_auto] gap-5 items-end">
+      <div>
+        <label className="pn-etiqueta">
+          ¿Qué se va a preparar?<Asterisco />
+        </label>
+        <SegmentadoButtons
+          valor={tipoSelector}
+          opciones={[
+            { valor: "insumo", etiqueta: "Producto insumo" },
+            { valor: "producto", etiqueta: "Producto" },
+          ]}
+          onChange={(valor) => {
+            const nuevoTipo = valor as "insumo" | "producto";
+            if (nuevoTipo === tipoSelector) return;
+            setTipoSelector(nuevoTipo);
+            onChange({
+              ...linea,
+              idProducto: "",
+              nombre: "",
+              unidad: "und",
+              cantidadEstimada: 0,
+              tamano: undefined,
+              fichaSnapshot: undefined,
+            });
+          }}
+          fullWidth
+        />
+      </div>
+
+      <div
+        className={`grid grid-cols-1 gap-x-5 gap-y-3 items-start ${
+          puedeQuitar ? "sm:grid-cols-[minmax(0,1fr)_200px_auto]" : "sm:grid-cols-[minmax(0,1fr)_200px]"
+        }`}
+      >
         <div>
           <label className="pn-etiqueta">
-            ¿Qué se va a preparar?<Asterisco />
+            {tipoSelector === "producto" ? "Producto" : "Producto insumo"}
+            <Asterisco />
           </label>
-          <SegmentadoButtons
-            valor={tipoSelector}
-            opciones={[
-              { valor: "insumo", etiqueta: "Producto insumo" },
-              { valor: "producto", etiqueta: "Producto" },
-            ]}
-            onChange={(valor) => {
-              const nuevoTipo = valor as "insumo" | "producto";
-              if (nuevoTipo === tipoSelector) return;
-              setTipoSelector(nuevoTipo);
-              onChange({
-                ...linea,
-                idProducto: "",
-                nombre: "",
-                unidad: "und",
-                cantidadEstimada: 0,
-                tamano: undefined,
-                fichaSnapshot: undefined,
-              });
-            }}
-            fullWidth
-            className="mb-2"
-          />
           <SelectorProductoInsumo
             value={linea.idProducto}
             placeholder={tipoSelector === "producto" ? "Buscar producto..." : "Buscar producto insumo..."}
@@ -138,29 +148,33 @@ export function LineaPreparacion({
             {esPizza ? "Cantidad de pizzas" : `¿Cuántos? (${tipoSelector === "producto" ? "und" : linea.unidad})`}
             <Asterisco />
           </label>
-          <>
-              {/* 0 = vacío con placeholder "0" (punto B1); al guardar se cuenta
-                  como 0. C6: mínimo 1 una vez elegido el producto, con error en
-                  tiempo real y el botón Guardar bloqueado. */}
-              <input
-                type="number"
-                aria-required="true"
-                min={1}
-                step={esDecimal(linea.unidad) ? 0.1 : 1}
-                value={linea.cantidadEstimada === 0 ? "" : linea.cantidadEstimada}
-                placeholder="0"
-                onChange={(e) => onChange({ ...linea, cantidadEstimada: numeroDeInput(limpiarNumeroInput(e.target.value)) })}
-                className={INPUT_LINEA_CLS}
-              />
-              {linea.idProducto && linea.cantidadEstimada < 1 && (
-                <TextoError className="mt-1 text-base">
-                  La cantidad mínima es 1 {linea.unidad}
-                </TextoError>
-              )}
-          </>
+          {/* 0 = vacío con placeholder "0" (punto B1); al guardar se cuenta
+              como 0. C6: mínimo 1 una vez elegido el producto, con error en
+              tiempo real y el botón Guardar bloqueado. */}
+          <input
+            type="number"
+            aria-required="true"
+            min={1}
+            step={esDecimal(linea.unidad) ? 0.1 : 1}
+            value={linea.cantidadEstimada === 0 ? "" : linea.cantidadEstimada}
+            placeholder="0"
+            onChange={(e) => onChange({ ...linea, cantidadEstimada: numeroDeInput(limpiarNumeroInput(e.target.value)) })}
+            className={INPUT_LINEA_CLS}
+          />
+          {linea.idProducto && linea.cantidadEstimada < 1 && (
+            <TextoError className="mt-1 text-base">
+              La cantidad mínima es 1 {linea.unidad}
+            </TextoError>
+          )}
         </div>
         {puedeQuitar && (
-          <BotonIcono accion="quitar" texto="quitarProducto" onClick={onRemove} />
+          <div>
+            {/* Etiqueta fantasma: baja el botón a la altura de los campos. */}
+            <span className="pn-etiqueta hidden sm:block invisible" aria-hidden="true">&nbsp;</span>
+            <div className="h-[2.875rem] flex items-center">
+              <BotonIcono accion="quitar" texto="quitarProducto" onClick={onRemove} />
+            </div>
+          </div>
         )}
       </div>
 

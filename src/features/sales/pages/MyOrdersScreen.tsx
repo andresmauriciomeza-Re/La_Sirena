@@ -19,7 +19,7 @@ import { formatearHora } from "@/shared/utils/time";
 import { tiempoRestante, useRefrescarAlVencer } from "@/shared/hooks/useRefreshOnExpire";
 import { hoyISO } from "@/shared/utils/dates";
 import { useSubirArchivo } from "@/shared/hooks/useFileUpload";
-import { PasoPagoTransferencia, PAYMENT_INFO, useQrPago } from "@/shared/components/TransferPaymentStep";
+import { PasoPagoTransferencia, PAYMENT_INFO } from "@/shared/components/TransferPaymentStep";
 import { esComprobantePdf } from "@/shared/utils/receipt";
 import { VisorImagen } from "@/shared/components/ImageViewer";
 import {
@@ -257,12 +257,6 @@ export function MisPedidosScreen({ pedidos: _pedidos = [], usuarioNombre: _usuar
   useEffect(() => {
     if (completarId && !puedeEnviar && !subiendo && !enviando) setCompletarId(null);
   }, [completarId, puedeEnviar, subiendo, enviando]);
-
-  // QR del método elegido en el paso 2 (mismo contenido que el checkout).
-  const qrDataUrl = useQrPago(
-    paso === 2 && metodo && pedidoCompletar ? metodo : "",
-    resumenCompletar?.falta ?? 0,
-  );
 
   // Si al entrar hay pedidos con saldo faltante, la pantalla abre directamente
   // en la pestaña "Pedidos pendientes" (solo al abrir: el refresco automático
@@ -909,7 +903,6 @@ export function MisPedidosScreen({ pedidos: _pedidos = [], usuarioNombre: _usuar
                       <PasoPagoTransferencia
                         payment={metodo}
                         subtotal={faltante}
-                        qrDataUrl={qrDataUrl}
                         comprobante={compComprobante}
                         onQuitarComprobante={() => {
                           setCompComprobante("");
