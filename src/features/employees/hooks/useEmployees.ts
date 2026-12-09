@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { listarCargos, listarEmpleados } from "@/shared/services/employeesService";
 import { toast } from "sonner";
 import { type Empleado, mapearEmpleadoApi, mensajeError } from "@/features/employees/utils/employees";
+import { useRealtimeRefresh } from "@/shared/hooks/useRealtimeRefresh";
 
 /** Carga de empleados y sus cargos. */
 export function useEmployees() {
@@ -34,6 +35,7 @@ export function useEmployees() {
     }
   };
   useEffect(() => { void cargarEmpleados(); }, []);
+  useRealtimeRefresh(["empleados", "roles", "usuarios"], () => cargarEmpleados(false));
 
   return { empleados, cargosApi, nombresRoles, cargando, errorCarga, cargarEmpleados };
 }

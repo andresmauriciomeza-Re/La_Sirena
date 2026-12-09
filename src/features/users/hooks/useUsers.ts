@@ -5,6 +5,7 @@ import { ordenarPorIdDescendente } from "@/shared/utils/sortById";
 import type { UsuarioListadoApi } from "@/shared/services/authService";
 import { type UsuarioGestion, normalizar } from "@/features/users/utils/users";
 import { usePaginaValida, REGISTROS_POR_PAGINA } from "@/shared/components/panel/LargePaginator";
+import { useRealtimeRefresh } from "@/shared/hooks/useRealtimeRefresh";
 
 function adaptarUsuarioApi(u: UsuarioListadoApi, index: number): UsuarioGestion {
   const nombre = u.nombre ?? "";
@@ -44,6 +45,7 @@ export function useUsers(canVer: boolean) {
     } finally { setCargando(false); }
   };
   useEffect(() => { if (canVer) void cargarUsuarios(); }, [canVer]);
+  useRealtimeRefresh(["usuarios", "empleados", "roles"], () => cargarUsuarios(), canVer);
   const filtrados = useMemo(() => {
     const q = normalizarTexto(search);
     return ordenarPorRelevancia(ordenarPorIdDescendente(usuarios.filter(u => {

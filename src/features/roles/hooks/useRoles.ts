@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { ordenarPorIdDescendente } from "@/shared/utils/sortById";
 import { type Rol, MENU_TREE, KEY, adaptarRolApi, mensajeError } from "@/features/roles/utils/roles";
 import { usePaginaValida } from "@/shared/components/panel/LargePaginator";
+import { useRealtimeRefresh } from "@/shared/hooks/useRealtimeRefresh";
 
 /** Carga, búsqueda y paginación de roles. */
 export function useRoles(canVer: boolean) {
@@ -39,6 +40,7 @@ export function useRoles(canVer: boolean) {
   useEffect(() => {
     if (canVer) void cargarRoles();
   }, [canVer]);
+  useRealtimeRefresh(["roles"], () => cargarRoles(), canVer);
   const filtered = useMemo(() => {
     const q = normalizarTexto(search);
     const filtrados = !q ? roles : roles.filter(r =>

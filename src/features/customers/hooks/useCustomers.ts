@@ -4,6 +4,7 @@ import { listarClientes, type ClienteListadoApi } from "@/shared/services/authSe
 import { ordenarPorIdDescendente } from "@/shared/utils/sortById";
 import { type Cliente, AVATAR_COLORS } from "@/features/customers/utils/customers";
 import { usePaginaValida, REGISTROS_POR_PAGINA } from "@/shared/components/panel/LargePaginator";
+import { useRealtimeRefresh } from "@/shared/hooks/useRealtimeRefresh";
 
 function adaptarClienteApi(c: ClienteListadoApi, index: number): Cliente {
   const nombre = c.nombre ?? "";
@@ -33,6 +34,7 @@ export function useCustomers() {
     } finally { setCargando(false); }
   };
   useEffect(() => { void cargarClientes(); }, []);
+  useRealtimeRefresh(["clientes", "ventas", "usuarios"], () => cargarClientes());
   const [search,       setSearch]     = useState("");
   const [filterEstado, setFiltro]     = useState("todos");
   const [sortBy,       setSortBy]     = useState("id");

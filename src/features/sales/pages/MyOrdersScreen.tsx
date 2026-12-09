@@ -34,6 +34,7 @@ import { ContadorPagos } from "@/features/sales/components/PaymentCounter";
 import { BarraProgresoPedido } from "@/features/sales/components/OrderProgressBar";
 import { Dato } from "@/features/sales/components/DataItem";
 import { fmtCOP, ESTADO, estadoCliente } from "@/features/sales/utils/sales";
+import { useRealtimeRefresh } from "@/shared/hooks/useRealtimeRefresh";
 
 const SERIF = "var(--font-titulo)";
 const MONO = "var(--font-texto)";
@@ -96,10 +97,15 @@ export function MisPedidosScreen({ pedidos: _pedidos = [], usuarioNombre: _usuar
   const [resumenes, setResumenes] = useState<Record<string, ResumenPagosVenta>>({});
   const cargaActualRef = useRef(0);
   const cargaEnCursoRef = useRef(false);
+  const recargaPendienteRef = useRef(false);
   const cargar = useCallback(async (silencioso = false, forzar = false) => {
-    if (cargaEnCursoRef.current && !forzar) return;
+    if (cargaEnCursoRef.current && !forzar) {
+      if (silencioso) recargaPendienteRef.current = true;
+      return;
+    }
     const carga = ++cargaActualRef.current;
     cargaEnCursoRef.current = true;
+    recargaPendienteRef.current = false;
     try {
       const pedidos = await obtenerMisVentas();
       const resultados = await Promise.allSettled(pedidos.map((pedido) => obtenerMisPagosVenta(pedido.id)));
@@ -122,10 +128,12 @@ export function MisPedidosScreen({ pedidos: _pedidos = [], usuarioNombre: _usuar
       if (carga === cargaActualRef.current) {
         cargaEnCursoRef.current = false;
         setCargaInicialResuelta(true);
+        if (recargaPendienteRef.current) void cargar(true);
       }
     }
   }, []);
   useEffect(() => { void cargar(); }, [cargar]);
+  useRealtimeRefresh(["ventas", "productos"], () => cargar(true));
 
   // Refresca cada 20 s solo con la pestaña visible y al volver a ella.
   useEffect(() => {

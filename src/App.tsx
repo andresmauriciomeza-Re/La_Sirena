@@ -18,6 +18,7 @@ import { disponiblePizza } from "@/shared/utils/pizzaStock";
 import { obtenerCatalogo } from "@/shared/services/catalogService";
 import { actualizarPerfil, borrarToken, obtenerPerfil, obtenerToken } from "@/shared/services/authService";
 import { crearError401Checkout, registrarManejadorCierreSesion } from "@/shared/services/api";
+import { escucharCambiosTiempoReal, iniciarTiempoReal, type CambioTiempoReal } from "@/shared/services/tiempoReal";
 import type { ApiErrorConEstado } from "@/types/api";
 import type { CategoriaGuardar } from "@/features/product-categories/pages/ProductCategoriesScreen";
 import type { CategoriaProducto, EstadoCategoria } from "@/features/product-categories/utils/product-categories";
@@ -1247,6 +1248,23 @@ function AppContent() {
     }
   };
 
+  useEffect(() => {
+    if (!isLoggedIn || !restauracionSesionLista || !ADMIN_SCREENS.includes(screen)) return;
+    if (esClientePublicoSesion) {
+      navigate("landing", { replace: true });
+    } else if (isAdminRole && !puedeVerPantallaPanel(screen)) {
+      navigate(adminHomeScreen, { replace: true });
+    }
+  }, [
+    isLoggedIn,
+    restauracionSesionLista,
+    screen,
+    esClientePublicoSesion,
+    isAdminRole,
+    loggedInAccesos,
+    hasDashboardAccess,
+  ]);
+
   /** Desde la tabla de ventas, "Gestionar" salta al módulo de devoluciones con el
       modal de esa venta ya abierto. */
   const abrirGestionDevolucion = (id: string) => {
@@ -1984,6 +2002,126 @@ function AppContent() {
       return false;
     }
   };
+
+  const logoutTiempoRealRef = useRef(logout);
+  logoutTiempoRealRef.current = logout;
+  const recursosPendientesTiempoRealRef = useRef(new Set<string>());
+  const temporizadorTiempoRealRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const recargarRecursosTiempoRealRef = useRef<(recursos: Set<string>) => void>(() => {});
+  recargarRecursosTiempoRealRef.current = (recursos) => {
+    if (!recursos.size) return;
+    const puedeVer = (modulo: string, permiso: string) =>
+      loggedInUser?.esSuperAdmin === true ||
+      canViewPermission(loggedInAccesos, KEY(modulo, permiso));
+    const esPanel = isAdminRole && restauracionSesionLista;
+    const consultas: Promise<unknown>[] = [];
+    if (recursos.has("productos") || recursos.has("categorias-productos")) {
+      consultas.push(recargarCatalogo().catch(() => undefined));
+    }
+    if (esPanel && recursos.has("productos") && puedeVer("Producción", "Productos")) {
+      consultas.push(cargarProductosGestion());
+    }
+    if (esPanel && recursos.has("categorias-productos") && puedeVer("Producción", "Categoría de Producto")) {
+      consultas.push(cargarCategoriasGestion());
+    }
+    if (esPanel && recursos.has("insumos") && puedeVer("Compras", "Insumos")) {
+      consultas.push(cargarInsumosFichas());
+    }
+    if (esPanel && recursos.has("ordenes-produccion") && puedeVer("Producción", "Orden de Producción")) {
+      consultas.push(cargarOrdenes());
+    }
+    if (esPanel && recursos.has("productos-no-conformes") && puedeVer("Producción", "Producto No Conforme")) {
+      consultas.push(cargarNoConformes());
+    }
+    if (
+      esPanel &&
+      recursos.has("proveedores") &&
+      (puedeVer("Compras", "Proveedores") || puedeVer("Compras", "Compra") || puedeVer("Compras", "Orden de Compra"))
+    ) {
+      consultas.push(cargarProveedores());
+    }
+    if (
+      esPanel &&
+      recursos.has("ordenes-compra") &&
+      (puedeVer("Compras", "Orden de Compra") || puedeVer("Compras", "Compra"))
+    ) {
+      consultas.push(cargarOrdenesCompra());
+    }
+    if (esPanel && recursos.has("compras") && puedeVer("Compras", "Compra")) {
+      consultas.push(cargarCompras());
+    }
+    if (
+      esPanel &&
+      recursos.has("ventas") &&
+      puedeVer("Ventas", "Ventas") &&
+      (screen === "ventas-pedidos" || screen === "devoluciones" || screen === "sales-chart" || screen === "dashboard" || screen === "inicio")
+    ) {
+      consultas.push(reintentarVentas());
+    }
+    if (consultas.length) void Promise.allSettled(consultas);
+  };
+  const procesarCambioTiempoRealRef = useRef<(cambio: CambioTiempoReal) => void>(() => {});
+  procesarCambioTiempoRealRef.current = (cambio) => {
+    if (cambio.recurso === "permisos") {
+      void refrescarPerfil();
+      return;
+    }
+
+    const recursos = new Set(
+      cambio.recurso
+        ? [cambio.recurso]
+        : screen === "mis-pedidos"
+          ? ["ventas", "productos"]
+          : screen === "landing" || screen === "catalog" || screen === "product-detail" || screen === "cart"
+            ? ["productos", "categorias-productos"]
+            : screen === "ventas-pedidos" || screen === "devoluciones" || screen === "sales-chart"
+              ? ["ventas"]
+              : screen === "dashboard" || screen === "inicio"
+                ? ["ventas", "productos", "insumos", "ordenes-produccion", "compras", "ordenes-compra", "productos-no-conformes"]
+                : screen === "production-orders"
+                  ? ["ordenes-produccion", "productos", "insumos", "productos-no-conformes"]
+                  : screen === "supplies"
+                    ? ["insumos", "productos", "fichas"]
+                    : screen === "gestion-productos" || screen === "manage-products"
+                      ? ["productos", "fichas", "parametros-costos"]
+                      : screen === "cat-producto"
+                        ? ["categorias-productos"]
+                        : screen === "gestion-compra" || screen === "nueva-compra"
+                          ? ["compras", "insumos", "proveedores"]
+                          : screen === "orden-compra" || screen === "orden-detalle" || screen === "nueva-orden-compra" || screen === "recepcion-compra"
+                            ? ["ordenes-compra", "compras", "insumos", "productos", "proveedores"]
+                            : screen === "perecederos"
+                              ? ["productos-no-conformes", "ventas", "productos", "insumos"]
+                              : [],
+    );
+    recursos.forEach((recurso) => recursosPendientesTiempoRealRef.current.add(recurso));
+    if (temporizadorTiempoRealRef.current) return;
+    temporizadorTiempoRealRef.current = setTimeout(() => {
+      temporizadorTiempoRealRef.current = null;
+      const lote = new Set(recursosPendientesTiempoRealRef.current);
+      recursosPendientesTiempoRealRef.current.clear();
+      recargarRecursosTiempoRealRef.current(lote);
+    }, 250);
+  };
+  useEffect(() => {
+    if (!isLoggedIn || !obtenerToken()) return;
+    const dejarDeEscuchar = escucharCambiosTiempoReal((cambio) => {
+      procesarCambioTiempoRealRef.current(cambio);
+    });
+    const detener = iniciarTiempoReal((mensaje) => {
+      cierreSesionApiRef.current = true;
+      void logoutTiempoRealRef.current({ silenciarAviso: true, destino: "login" }).then(() => {
+        toast.error(mensaje);
+      });
+    });
+    return () => {
+      dejarDeEscuchar();
+      detener();
+      if (temporizadorTiempoRealRef.current) clearTimeout(temporizadorTiempoRealRef.current);
+      temporizadorTiempoRealRef.current = null;
+      recursosPendientesTiempoRealRef.current.clear();
+    };
+  }, [isLoggedIn, loggedInUserId]);
 
   /** Guarda SOLO correo y teléfono contra PUT /auth/perfil y actualiza la
    *  lista local con la respuesta del servidor. */
