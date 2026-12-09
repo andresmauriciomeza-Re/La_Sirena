@@ -1,6 +1,6 @@
 import { QrCode, Upload, X, ImageIcon, FileText } from "lucide-react";
-import { useEffect, useState, type RefObject } from "react";
-import QRCode from "qrcode";
+import { type RefObject } from "react";
+import qrLaSirena from "@/assets/img/codigoQRLaSirena.jpeg";
 import { esComprobantePdf } from "@/shared/utils/receipt";
 
 const MONO = "var(--font-texto)";
@@ -8,11 +8,10 @@ const fmt = (n: number) => `$${n.toLocaleString("es-CO")}`;
 
 /** Datos de la cuenta a la que se hace el depósito. `llave` es la llave de la
     cuenta (interbancaria/Nequi) por si el cliente prefiere enviar el dinero con
-    ella en vez del número, y `qr` es el contenido que se pinta en el recuadro
-    del QR para pagar escaneando. */
+    ella en vez del número, */
 export const PAYMENT_INFO: Record<
   string,
-  { lines: string[]; llave: string; qr: string }
+  { lines: string[]; llave: string }
 > = {
   Nequi: {
     lines: [
@@ -20,7 +19,6 @@ export const PAYMENT_INFO: Record<
       "Titular: La Sirena Pizza",
     ],
     llave: "310 555 1234",
-    qr: "nequi://pay/3105551234?name=La%20Sirena%20Pizza",
   },
   Bancolombia: {
     lines: [
@@ -29,55 +27,17 @@ export const PAYMENT_INFO: Record<
       "NIT: 900.123.456-7",
     ],
     llave: "900 123 456 789",
-    qr: "https://banco.example.com/pagar?cuenta=690123456789&titular=La%20Sirena%20Pizza%20SAS",
   },
 };
-
-/** Payload que codifica el QR de pago: la base del medio elegido + el monto
-    (`valor=`). Si la base ya trae "?" se concatena con "&"; si no, con "?".
-    DEBE quedar igual en el backend (mail.service.js): el QR del correo de
-    saldo faltante codifica exactamente lo mismo. */
-export const payloadQrPago = (payment: string, monto: number): string => {
-  const base = PAYMENT_INFO[payment]?.qr ?? "";
-  return base ? `${base}${base.includes("?") ? "&" : "?"}valor=${monto}` : "";
-};
-
-/** Genera el QR de pago en el navegador (data URL) con la librería `qrcode`.
-    Mismo contenido y estilo en el checkout, el modal "Completar pago" de Mis
-    pedidos y las tarjetas de pedidos pendientes. */
-export function useQrPago(payment: string, monto: number): string {
-  const [qrDataUrl, setQrDataUrl] = useState("");
-  useEffect(() => {
-    let vivo = true;
-    const payload = payloadQrPago(payment, monto);
-    if (!payload) {
-      setQrDataUrl("");
-      return;
-    }
-    QRCode.toDataURL(payload, {
-      margin: 1,
-      width: 260,
-      color: { dark: "#141414", light: "#ffffff" },
-    })
-      .then((url) => vivo && setQrDataUrl(url))
-      .catch(() => vivo && setQrDataUrl(""));
-    return () => {
-      vivo = false;
-    };
-  }, [payment, monto]);
-  return qrDataUrl;
-}
 
 /** Bloque "O deposita escaneando el QR": el mismo recuadro del checkout y del
     modal "Completar pago" de Mis pedidos (y de los pedidos pendientes). */
 export function BloqueQrPago({
   payment,
   monto,
-  qrDataUrl,
 }: {
   payment: string;
   monto: number;
-  qrDataUrl: string;
 }) {
   return (
     <div className="rounded-2xl border border-border bg-muted/50 p-4 flex flex-col items-center gap-3">
@@ -86,17 +46,10 @@ export function BloqueQrPago({
         O deposita escaneando el QR
       </p>
       <div className="bg-white rounded-xl p-3 border border-border shadow-sm">
-        {qrDataUrl ? (
-          <img src={qrDataUrl} alt={`QR de pago ${payment}`} className="w-44 h-44" />
-        ) : (
-          <div className="w-44 h-44 flex flex-col items-center justify-center gap-2 text-center text-xs text-muted-foreground px-5">
-            <span className="text-2xl">📱</span>
-            Generando el QR…
-          </div>
-        )}
+        <img src={qrLaSirena} alt="QR de pago de La Sirena" className="w-48 h-48 object-contain" />
       </div>
       <p className="text-xs text-muted-foreground text-center">
-        Escanea con la cámara o con tu app de pago y paga{" "}
+        Escanea el QR con tu app de pago y escribe el valor exacto de{" "}
         <strong className="text-foreground">{fmt(monto)}</strong>.
       </p>
     </div>
@@ -111,7 +64,6 @@ export function BloqueQrPago({
 export function PasoPagoTransferencia({
   payment,
   subtotal,
-  qrDataUrl,
   comprobante,
   onQuitarComprobante,
   subiendo,
@@ -120,7 +72,6 @@ export function PasoPagoTransferencia({
 }: PropsComprobantePago & {
   payment: string;
   subtotal: number;
-  qrDataUrl: string;
 }) {
   const info = PAYMENT_INFO[payment];
   return (
@@ -148,7 +99,7 @@ export function PasoPagoTransferencia({
           </p>
         </div>
 
-        <BloqueQrPago payment={payment} monto={subtotal} qrDataUrl={qrDataUrl} />
+        <BloqueQrPago payment={payment} monto={subtotal} />
       </div>
 
       <CargaComprobantePago

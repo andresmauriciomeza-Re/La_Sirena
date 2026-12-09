@@ -185,9 +185,8 @@ export function SelectorProductoInsumo({
     <>
       <div
         ref={trigger}
-        className={`relative min-h-[2.875rem] h-[2.875rem] w-full rounded-[0.875rem] bg-white border-2 focus-within:ring-2 focus-within:ring-primary/30 ${
-          open ? "border-primary" : "border-[var(--pn-borde-campo)]"
-        }`}
+        data-abierto={open}
+        className="pn-linea-campo relative min-h-[2.875rem] h-[2.875rem] w-full rounded-[0.875rem] bg-white border border-[var(--pn-borde-campo)] focus-within:ring-2 focus-within:ring-primary/30"
       >
         <Search className="absolute left-[1.125rem] top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground pointer-events-none" />
         <input
@@ -210,7 +209,7 @@ export function SelectorProductoInsumo({
             ubicar();
           }}
           onKeyDown={alTeclado}
-          className="h-full w-full rounded-[0.875rem] bg-transparent pl-[2.875rem] pr-[2.875rem] text-lg text-foreground placeholder:text-muted-foreground focus:outline-none"
+          className="pn-linea-buscador h-full w-full rounded-[0.875rem] bg-transparent pl-[2.875rem] pr-[2.875rem] text-lg text-foreground placeholder:text-muted-foreground focus:outline-none"
         />
         <ChevronDown
           className={`absolute right-[1.125rem] top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground transition-transform pointer-events-none ${
@@ -232,7 +231,7 @@ export function SelectorProductoInsumo({
             bottom: pos.bottom,
             maxHeight: `min(var(--pn-lista-alto), ${pos.maxHeight}px)`,
           }}
-          className="pn-desplegable z-[60] overflow-y-auto overscroll-contain bg-card border border-border rounded-xl shadow-[var(--pn-sombra-2)] p-2 text-foreground"
+          className="pn-desplegable z-[70] overflow-y-auto overscroll-contain bg-card border border-border rounded-xl shadow-[var(--pn-sombra-2)] p-2 text-foreground"
         >
           {gruposVisibles.length === 0 ? (
             <p className="px-3.5 py-3 text-lg text-muted-foreground">

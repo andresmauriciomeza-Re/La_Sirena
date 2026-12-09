@@ -153,6 +153,12 @@ body:has(.panel-admin) :is(input, select, textarea, button[role="combobox"]):is(
 .pn-buscador svg { position: absolute; left: 0.65rem; bottom: calc((var(--pn-alto-campo) - var(--pn-lupa)) / 2); width: var(--pn-lupa); height: var(--pn-lupa); color: var(--gris-texto); pointer-events: none; }
 .pn-buscador input { display: block; width: 100%; height: var(--pn-alto-campo); padding: 0 0.75rem 0 2.25rem; font-size: 1rem; border: 1px solid var(--pn-borde-campo); border-radius: 0.65rem; background: #fff; color: var(--texto); }
 .pn-campo :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { width: 100%; height: var(--pn-alto-campo); padding: 0 0.625rem; font-size: 1rem; border: 1px solid var(--pn-borde-campo); border-radius: 0.65rem; background: #fff; color: var(--texto); }
+/* Línea de producto a preparar (modal «Crear orden de producción»): buscador y «¿Cuántos?»
+   comparten alto, fondo, borde y radio. Más específicas que la regla genérica .pn-campo. */
+.pn-campo .pn-linea-campo { height: 2.875rem; border: 1px solid var(--pn-borde-campo); border-radius: 0.875rem; background: #fff; }
+.pn-campo .pn-linea-campo[data-abierto="true"] { border-color: var(--primary); }
+.pn-campo input.pn-linea-campo { padding: 0 0.75rem; font-size: 1rem; }
+.pn-campo .pn-linea-campo > input.pn-linea-buscador { height: 100%; padding: 0 2.875rem; border: 0; border-radius: inherit; background: transparent; font-size: 1.125rem; }
 .pn-campo textarea { height: auto; min-height: 4rem; padding: 0.5rem 0.625rem; }
 :is(.panel-admin, .pn-dialogo, .pn-modal, .pn-cuadro-admin) :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea, button[role="combobox"]).border-2 { border-width: 1px; }
 :is(.panel-admin, .pn-dialogo, .pn-modal, .pn-cuadro-admin) :is(input, select, textarea, button[role="combobox"]):focus-visible { outline: 2px solid var(--pn-carbon); outline-offset: 1px; box-shadow: none; }
