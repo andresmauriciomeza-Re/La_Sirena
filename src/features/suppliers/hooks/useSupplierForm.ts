@@ -46,7 +46,6 @@ export interface ProveedorFormValues {
   nit: string;
   telefono: string;
   email: string;
-  asesorComercial: string;
   direccion: string;
   estado: "activo" | "inactivo";
   /** Punto 12: obligatorio. Arranca vacío en el alta para que la validación
@@ -84,9 +83,8 @@ export interface ProveedorFormValues {
   camaraComercioArchivo?: string;
   fechaExpedicionCamara?: string;
   /** Persona Jurídica: persona de contacto comercial. Al guardar se copia a
-   *  `asesorComercial` / `telefono` / `email`, que son los que siguen leyendo
-   *  compras y órdenes de compra. */
-  contactoNombre?: string;
+   *  `telefono` / `email`, que son los que siguen leyendo compras y órdenes
+   *  de compra. */
   contactoTelefono?: string;
   /** Teléfono fijo del contacto comercial (bloque Contacto comercial). Hoy NO
    *  tiene columna en la BD: se pinta y se valida pero no se persiste. */
@@ -100,9 +98,6 @@ export interface ProveedorFormValues {
   repLegalNombreCompleto?: string;
   repLegalTipoDocumento?: TipoDocumento | "";
   repLegalNumeroDocumento?: string;
-  /** Teléfono y email del representante legal: sin columna en la BD hoy. */
-  repLegalTelefono?: string;
-  repLegalEmail?: string;
 }
 
 export type ProveedorFormErrors = Partial<Record<keyof ProveedorFormValues, string>>;
@@ -273,7 +268,6 @@ export function datosNuevosProveedor(v: ProveedorFormValues) {
     camaraComercioNombre: v.camaraComercioNombre ?? "",
     camaraComercioArchivo: v.camaraComercioArchivo ?? "",
     fechaExpedicionCamara: v.fechaExpedicionCamara ?? "",
-    contactoNombre: v.contactoNombre ?? "",
     contactoTelefono: v.contactoTelefono ?? "",
     contactoTelefonoFijo: v.contactoTelefonoFijo ?? "",
     contactoEmail: v.contactoEmail ?? "",
@@ -281,39 +275,29 @@ export function datosNuevosProveedor(v: ProveedorFormValues) {
     repLegalApellidos: v.repLegalApellidos ?? "",
     repLegalTipoDocumento: v.repLegalTipoDocumento ?? "",
     repLegalNumeroDocumento: v.repLegalNumeroDocumento ?? "",
-    repLegalTelefono: v.repLegalTelefono ?? "",
-    repLegalEmail: v.repLegalEmail ?? "",
   };
 }
 
 /**
  * Rellena los campos VIEJOS que siguen leyendo el resto de la app (compras,
- * órdenes y listados muestran asesor/teléfono/email del proveedor) y que el
+ * órdenes y listados muestran teléfono/email del proveedor) y que el
  * backend exige obligatorios:
  *  · Persona Jurídica → del bloque Contacto comercial.
- *  · Persona Natural  → de SUS propios Teléfono/Email, y como asesor va el
- *    Nombre completo (decisión: la persona natural es su propio contacto).
+ *  · Persona Natural  → de SUS propios Teléfono/Email.
  * Si un registro viejo no trae dato, se conserva el anterior (`previo`).
  */
 export function contactoGuardado(
   v: ProveedorFormValues,
-  previo: { asesorComercial?: string; telefono?: string; email?: string } = {},
+  previo: { telefono?: string; email?: string } = {},
 ) {
   const esJuridica = v.tipoPersona === "Persona Jurídica";
   if (esJuridica) {
     return {
-      asesorComercial: (v.contactoNombre ?? "").trim(),
       telefono: (v.contactoTelefono ?? "").trim(),
       email: (v.contactoEmail ?? "").trim(),
     };
   }
-  const asesor =
-    (v.nombreCompleto ?? "").trim() ||
-    [v.nombres ?? "", v.apellidos ?? ""].map(x => x.trim()).filter(Boolean).join(" ") ||
-    (v.nombre ?? "").trim() ||
-    (previo.asesorComercial ?? "");
   return {
-    asesorComercial: asesor,
     telefono: (v.telefono ?? "").trim() || (previo.telefono ?? ""),
     email: (v.email ?? "").trim() || (previo.email ?? ""),
   };
@@ -350,7 +334,6 @@ function conCamposNuevos(v: ProveedorFormValues): ProveedorFormValues {
     camaraComercioNombre: v.camaraComercioNombre ?? "",
     camaraComercioArchivo: v.camaraComercioArchivo ?? "",
     fechaExpedicionCamara: v.fechaExpedicionCamara ?? "",
-    contactoNombre: v.contactoNombre ?? "",
     contactoTelefono: v.contactoTelefono ?? "",
     contactoTelefonoFijo: v.contactoTelefonoFijo ?? "",
     contactoEmail: v.contactoEmail ?? "",
@@ -359,8 +342,6 @@ function conCamposNuevos(v: ProveedorFormValues): ProveedorFormValues {
     repLegalNombreCompleto: v.repLegalNombreCompleto ?? unir(v.repLegalNombres, v.repLegalApellidos),
     repLegalTipoDocumento: v.repLegalTipoDocumento ?? "",
     repLegalNumeroDocumento: v.repLegalNumeroDocumento ?? "",
-    repLegalTelefono: v.repLegalTelefono ?? "",
-    repLegalEmail: v.repLegalEmail ?? "",
   };
 }
 
@@ -427,9 +408,8 @@ const CAMPOS_POR_TIPO: Record<TipoPersona, (keyof ProveedorFormValues)[]> = {
     "tipoPersona",
     "repLegalTipoDocumento", "repLegalNumeroDocumento",
     "repLegalNombreCompleto", "repLegalNombres", "repLegalApellidos",
-    "repLegalTelefono", "repLegalEmail",
     "razonSocial", "nombre", "nombreComercial", "nit", "tipoSociedad",
-    "contactoEmail", "contactoTelefono", "contactoTelefonoFijo", "direccion", "contactoNombre",
+    "contactoEmail", "contactoTelefono", "contactoTelefonoFijo", "direccion",
     "camaraComercioArchivo", "camaraComercioNombre",
     "estado",
   ],
@@ -458,7 +438,7 @@ export function useProveedorForm(
    *  · `nombre` ← Nombres + Apellidos (Natural) o Razón social (Jurídica).
    *    Así Orden de Compra y Compra, que guardan `form.values.nombre` sin
    *    conocer los campos nuevos, persisten el nombre correcto.
-   *  · asesor/teléfono/email ← contacto comercial (solo Jurídica).
+   *  · teléfono/email ← contacto comercial (solo Jurídica).
    */
   const setCampo = useCallback(<K extends keyof ProveedorFormValues>(campo: K, valor: ProveedorFormValues[K]) => {
     // Al editar un campo se limpia el error del servidor que vivía en él
@@ -545,10 +525,9 @@ export function useProveedorForm(
       // Persona Jurídica: el contacto comercial alimenta los campos viejos.
       if (
         next.tipoPersona === "Persona Jurídica" &&
-        (campo === "contactoNombre" || campo === "contactoTelefono" || campo === "contactoEmail")
+        (campo === "contactoTelefono" || campo === "contactoEmail")
       ) {
         const texto = String(valor ?? "");
-        if (campo === "contactoNombre") next.asesorComercial = texto;
         if (campo === "contactoTelefono") next.telefono = texto;
         if (campo === "contactoEmail") next.email = texto;
       }
@@ -689,7 +668,6 @@ export function useProveedorForm(
           e.contactoTelefonoFijo = `El teléfono fijo debe tener entre ${TELEFONO_MIN} y ${TELEFONO_LENGTH} dígitos.`;
         }
       }
-      exigirLetras(e, "contactoNombre", values.contactoNombre, "El nombre de contacto es obligatorio.", "El nombre de contacto solo puede contener letras y espacios.");
 
       // ── Representante legal: un solo campo de nombre completo + sus docs. ──
       validarTipoDocumento(e, "repLegalTipoDocumento", values.repLegalTipoDocumento);
@@ -699,18 +677,11 @@ export function useProveedorForm(
         "El nombre completo del representante legal es obligatorio.",
         "El nombre completo solo puede contener letras y espacios.",
       );
-      validarTelefonoCampo(e, "repLegalTelefono", values.repLegalTelefono, true, "El teléfono del representante legal");
-      const repEmail = (values.repLegalEmail ?? "").trim();
-      if (!repEmail) e.repLegalEmail = "El email del representante legal es obligatorio.";
-      else {
-        const repErr = validarCorreo(repEmail);
-        if (repErr) e.repLegalEmail = repErr;
-      }
     }
 
-    // NOTA: los campos viejos (teléfono, email y asesor comercial de la
+    // NOTA: los campos viejos (teléfono y email de la
     // persona JURÍDICA) no se validan: los pinta el contacto comercial
-    // (contactoTelefono/contactoEmail/contactoNombre) y exigirlos aquí
+    // (contactoTelefono/contactoEmail) y exigirlos aquí
     // dejaría sin guardar cualquier registro antiguo que no los traiga.
     // En Persona Natural SÍ se validan `telefono` y `email` porque el
     // formulario los pide y el backend los exige.

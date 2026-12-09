@@ -14,7 +14,6 @@ export interface Supplier {
   telefono?: string;
   email?: string;
   direccion?: string;
-  asesorComercial?: string;
   estado: SupplierStatus;
   /** Punto 12: opcional (los registros antiguos no lo traen); el alta lo
    *  pide siempre. "" = sin elegir, se muestra como "—" en listado/detalle. */
@@ -38,8 +37,7 @@ export interface Supplier {
   camaraComercioArchivo?: string;
   fechaExpedicionCamara?: string;
   /** Persona Jurídica: contacto comercial (en Natural queda vacío). Al
-   *  guardar se copia a asesor/telefono/email para el resto de la app. */
-  contactoNombre?: string;
+   *  guardar se copia a telefono/email para el resto de la app. */
   contactoTelefono?: string;
   /** Teléfono FIJO del contacto (`contacto_telefono_fijo` en la BD). */
   contactoTelefonoFijo?: string;
@@ -49,9 +47,6 @@ export interface Supplier {
   repLegalApellidos?: string;
   repLegalTipoDocumento?: TipoDocumento | "";
   repLegalNumeroDocumento?: string;
-  /** Teléfono y email del representante legal (`rep_legal_telefono` y `rep_legal_email` en la BD). */
-  repLegalTelefono?: string;
-  repLegalEmail?: string;
 }
 
 export const INITIAL_SUPPLIERS: Supplier[] = [];

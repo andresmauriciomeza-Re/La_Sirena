@@ -567,30 +567,6 @@ export function ProveedorFormCampos({
                         className={`${inputCls} transition-colors ${form.campoCls("repLegalNombreCompleto")}`}
                       />
                     </Campo>
-                    <Campo form={form} label={<>Teléfono del representante {req}</>} campo="repLegalTelefono">
-                      <input
-                        aria-required="true"
-                        type="tel"
-                        value={v.repLegalTelefono ?? ""}
-                        onChange={alEscribir("repLegalTelefono", soloDigitos)}
-                        onBlur={alTocar("repLegalTelefono")}
-                        placeholder="10 dígitos sin espacios"
-                        inputMode="numeric"
-                        maxLength={10}
-                        className={`${inputCls} transition-colors ${form.campoCls("repLegalTelefono")}`}
-                      />
-                    </Campo>
-                    <Campo form={form} label={<>Correo del representante {req}</>} campo="repLegalEmail">
-                      <input
-                        aria-required="true"
-                        type="email"
-                        value={v.repLegalEmail ?? ""}
-                        onChange={alEscribir("repLegalEmail", (x) => x)}
-                        onBlur={alTocar("repLegalEmail")}
-                        placeholder="nombre@proveedor.co"
-                        className={`${inputCls} transition-colors ${form.campoCls("repLegalEmail")}`}
-                      />
-                    </Campo>
                     <Campo form={form} label={<>Teléfono celular {req}</>} campo="contactoTelefono">
                       <input
                         aria-required="true"
@@ -625,16 +601,6 @@ export function ProveedorFormCampos({
                         onBlur={alTocar("contactoEmail")}
                         placeholder="ventas@proveedor.co"
                         className={`${inputCls} transition-colors ${form.campoCls("contactoEmail")}`}
-                      />
-                    </Campo>
-                    <Campo form={form} label={<>Nombre del contacto {req}</>} campo="contactoNombre">
-                      <input
-                        aria-required="true"
-                        value={v.contactoNombre ?? ""}
-                        onChange={alEscribir("contactoNombre", soloLetras)}
-                        onBlur={alTocar("contactoNombre")}
-                        placeholder="Persona de contacto"
-                        className={`${inputCls} transition-colors ${form.campoCls("contactoNombre")}`}
                       />
                     </Campo>
                     <Campo form={form} label={<>Dirección comercial {req}</>} campo="direccion">

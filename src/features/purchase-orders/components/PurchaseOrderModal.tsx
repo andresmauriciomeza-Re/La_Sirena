@@ -93,7 +93,7 @@ export function OrdenModal({
     return [{ estado: "Borrador" as EstadoOrden, fecha: today }];
   });
 
-  // Buscador de proveedor (autocomplete por nombre, NIT, asesor o email)
+  // Buscador de proveedor (autocomplete por nombre, NIT o email)
   const [provQuery, setProvQuery] = useState(mode === "create" ? "" : (orden?.proveedor ?? ""));
   const [showProvSug, setShowProvSug] = useState(false);
   const provRef = useRef<HTMLDivElement>(null);
@@ -109,7 +109,6 @@ export function OrdenModal({
       ? proveedores.filter(p =>
           normalizarTexto(p.nombre).includes(q) ||
           normalizarTexto(p.nit).includes(q) ||
-          normalizarTexto(p.asesorComercial).includes(q) ||
           normalizarTexto(p.email).includes(q)
         )
       : proveedores;
@@ -687,7 +686,7 @@ export function OrdenModal({
                             }}
                             onFocus={() => setShowProvSug(true)}
                             onBlur={() => marcarTocado("proveedor")}
-                            placeholder="Buscar por nombre, NIT, asesor o email..."
+                            placeholder="Buscar por nombre, NIT o email..."
                             className={`${campoCls((tocado.proveedor || intentoGuardar) ? errorProveedor : undefined)} min-h-[2.875rem] pl-10 text-base`}
                             aria-invalid={!!((tocado.proveedor || intentoGuardar) && errorProveedor)}
                           />
@@ -721,7 +720,6 @@ export function OrdenModal({
                                   </p>
                                   <p className="text-muted-foreground">
                                     NIT {p.nit}
-                                    {p.asesorComercial && <> · Asesor: {p.asesorComercial}</>}
                                   </p>
                                 </button>
                               ))}

@@ -34,7 +34,6 @@ export function NuevoProveedorModal({
       nit: "",
       telefono: "",
       email: "",
-      asesorComercial: "",
       direccion: "",
       estado: "activo",
       // Punto 3.1: igual que el alta del módulo Proveedores, el formulario
@@ -62,7 +61,7 @@ export function NuevoProveedorModal({
       // Bloque 3: el proveedor se da de alta contra la API (con el id real que
       // devuelve el servidor) y el resto de la app lo recibe ya mapeado.
       // `contactoGuardado` es el MISMO mapeo del módulo Proveedores: en
-      // Jurídica toma el Contacto comercial y en Natural llena asesor/teléfono/
+      // Jurídica toma el Contacto comercial y en Natural llena teléfono/
       // email con los datos del propio proveedor (el backend los exige).
       const creado = await crearProveedor({
         id: "",

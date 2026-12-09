@@ -157,7 +157,6 @@ export interface ProveedorRef {
   id: string;
   nombre: string;
   nit: string;
-  asesorComercial: string;
   telefono: string;
   email: string;
   direccion: string;

@@ -29,7 +29,6 @@ export function useSuppliers(proveedoresProp: ProveedorRef[] | undefined, setPro
       // los pide): se buscan sobre "" para no romper con un registro sin ellos.
       normalizarTexto(s.telefono ?? "").includes(normalizarTexto(search)) ||
       normalizarTexto(s.email ?? "").includes(normalizarTexto(search)) ||
-      normalizarTexto(s.asesorComercial ?? "").includes(normalizarTexto(search)) ||
       normalizarTexto(s.estado).includes(normalizarTexto(search))
     ), (supplier) => supplier.id), search, (s) => s.nombre),
     [suppliers, search],

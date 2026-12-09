@@ -494,7 +494,6 @@ export function OrdenCompraScreen({
         const doc = new jsPDF();
         const prov = proveedores.find(p => p.nombre === orden.proveedor);
         const nit = orden.proveedorNit || prov?.nit || "";
-        const asesor = prov?.asesorComercial ?? "";
         const telefono = prov?.telefono ?? "";
         const email = prov?.email ?? "";
         
@@ -520,7 +519,6 @@ export function OrdenCompraScreen({
         doc.setFont(undefined, 'normal');
         doc.text(orden.proveedor, 14, 62);
         if (nit) doc.text(`NIT: ${nit}`, 14, 68);
-        if (asesor) doc.text(`Asesor: ${asesor}`, 14, 74);
         if (telefono) doc.text(`Tel: ${telefono}`, 14, 80);
         if (email) doc.text(`Email: ${email}`, 14, 86);
         

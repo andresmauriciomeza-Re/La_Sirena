@@ -240,7 +240,6 @@ export function CompraForm({
       ? proveedores.filter((p) =>
           normalizarTexto(p.nombre).includes(q) ||
           normalizarTexto(p.nit).includes(q) ||
-          normalizarTexto(p.asesorComercial).includes(q) ||
           normalizarTexto(p.email).includes(q)
         )
       : proveedores;
@@ -971,7 +970,7 @@ export function CompraForm({
                             setProvSugAbierto(true);
                           }}
                           onFocus={() => setProvSugAbierto(true)}
-                          placeholder="Buscar por nombre, NIT, asesor o email..."
+                          placeholder="Buscar por nombre, NIT o email..."
                           className={`${isPage ? iPaginaCls : iCls} pl-10`}
                         />
                         {/* Punto 6: el desplegable va por encima de todo el formulario. */}
@@ -1003,7 +1002,6 @@ export function CompraForm({
                                 <p className="font-semibold text-foreground">{p.nombre}</p>
                                 <p className="text-muted-foreground">
                                   NIT {p.nit}
-                                  {p.asesorComercial && <> · Asesor: {p.asesorComercial}</>}
                                 </p>
                               </button>
                             ))}

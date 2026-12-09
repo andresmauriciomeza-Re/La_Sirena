@@ -23,9 +23,6 @@ export interface ProveedorApi {
   rep_legal_nombre: string | null;
   rep_legal_tipo_doc: string | null;
   rep_legal_num_doc: string | null;
-  rep_legal_telefono?: string | null;
-  rep_legal_email?: string | null;
-  asesor_comercial: string | null;
   telefono: string | null;
   contacto_telefono_fijo?: string | null;
   email: string | null;
@@ -91,7 +88,6 @@ export const mapearProveedorApi = (row: ProveedorApi): ProveedorCompleto => {
     telefono: row.telefono ?? "",
     email: row.email ?? "",
     direccion: row.direccion ?? "",
-    asesorComercial: row.asesor_comercial ?? "",
     estado: (row.estado ? "activo" : "inactivo") as SupplierStatus,
     tipoPersona: tipoPersonaAFront(row.tipo_persona),
     nombres: identidad.nombres,
@@ -103,7 +99,6 @@ export const mapearProveedorApi = (row: ProveedorApi): ProveedorCompleto => {
     camaraComercioNombre: nombreDeUrl(row.camara_comercio),
     camaraComercioArchivo: row.camara_comercio ?? "",
     fechaExpedicionCamara: row.fecha_exp_camara ? String(row.fecha_exp_camara).slice(0, 10) : "",
-    contactoNombre: row.asesor_comercial ?? "",
     contactoTelefono: row.telefono ?? "",
     contactoTelefonoFijo: row.contacto_telefono_fijo ?? "",
     contactoEmail: row.email ?? "",
@@ -111,8 +106,6 @@ export const mapearProveedorApi = (row: ProveedorApi): ProveedorCompleto => {
     repLegalApellidos: repLegal.apellidos,
     repLegalTipoDocumento: (row.rep_legal_tipo_doc as TipoDocumento) || "",
     repLegalNumeroDocumento: row.rep_legal_num_doc ?? "",
-    repLegalTelefono: row.rep_legal_telefono ?? "",
-    repLegalEmail: row.rep_legal_email ?? "",
   };
 };
 
@@ -132,11 +125,8 @@ export const payloadProveedor = (
   rep_legal_nombre?: string | null;
   rep_legal_tipo_doc?: string | null;
   rep_legal_num_doc?: string | null;
-  rep_legal_telefono?: string | null;
-  rep_legal_email?: string | null;
   camara_comercio: string | null;
   fecha_exp_camara: string | null;
-  asesor_comercial: string;
   telefono: string;
   email: string;
   direccion: string;
@@ -156,9 +146,6 @@ export const payloadProveedor = (
   const emailPrincipal = esJuridica
     ? s.contactoEmail || s.email || ""
     : s.email || "";
-  const asesorComercial = esJuridica
-    ? (s.contactoNombre || s.asesorComercial || "").trim()
-    : (s.asesorComercial || "").trim() || nombre.slice(0, 50);
 
   return {
     tipo_persona: tipoPersonaAApi(s.tipoPersona || "Persona Natural"),
@@ -174,8 +161,6 @@ export const payloadProveedor = (
           rep_legal_nombre: `${(s.repLegalNombres ?? "").trim()} ${(s.repLegalApellidos ?? "").trim()}`.trim(),
           rep_legal_tipo_doc: s.repLegalTipoDocumento || null,
           rep_legal_num_doc: (s.repLegalNumeroDocumento ?? "").replace(/\D/g, "") || null,
-          rep_legal_telefono: (s.repLegalTelefono ?? "").replace(/\D/g, "") || null,
-          rep_legal_email: (s.repLegalEmail ?? "").trim() || null,
         }
       : {
           tipo_documento: s.tipoDocumento || null,
@@ -183,7 +168,6 @@ export const payloadProveedor = (
         }),
     camara_comercio: esJuridica ? (s.camaraComercioArchivo ?? "").trim() || null : null,
     fecha_exp_camara: esJuridica ? (s.fechaExpedicionCamara ?? "").trim() || null : null,
-    asesor_comercial: asesorComercial,
     telefono: telefonoPrincipal.replace(/\D/g, ""),
     email: emailPrincipal.trim(),
     direccion: (s.direccion ?? "").trim(),
