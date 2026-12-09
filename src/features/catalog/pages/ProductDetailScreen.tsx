@@ -112,6 +112,16 @@ export function ProductDetailScreen({
   // ≤5); los productos insumo se rigen por su ficha técnica.
   const bajoStock =
     !limite.elaborado && max !== undefined && max > 0 && max <= 10;
+  // Texto de disponibles para lasañas (presentación única) y bebidas; las
+  // pizzas ya lo muestran por tamaño.
+  const textoDisponibles =
+    esPizza || max === undefined
+      ? null
+      : max === 0
+        ? "Agotado"
+        : product.category.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().includes("lasa")
+          ? `Disponibles: ${max} ${max === 1 ? "lasaña" : "lasañas"}`
+          : `Disponibles: ${max} ${max === 1 ? "unidad" : "unidades"}`;
 
 
   const handleAdd = () => {
@@ -358,6 +368,11 @@ export function ProductDetailScreen({
                   ))}
                 </div>
               )}
+              {product.sizes.length > 0 && textoDisponibles && (
+                <p className={`mt-2 text-xs ${agotado ? "font-semibold text-red-600" : "text-muted-foreground"}`}>
+                  {textoDisponibles}
+                </p>
+              )}
             </div>
           )}
 
@@ -402,6 +417,11 @@ export function ProductDetailScreen({
                 </button>
               </div>
             </div>
+            {product.sizes.length === 0 && textoDisponibles && (
+              <p className={`mt-2 text-xs ${agotado ? "font-semibold text-red-600" : "text-muted-foreground"}`}>
+                {textoDisponibles}
+              </p>
+            )}
             {/* Puntos 4 y 5: mensaje de máximo y aviso de stock bajo de
                 bebidas, visibles sin tener que pasar el cursor. */}
             {!agotado && enTope && (
