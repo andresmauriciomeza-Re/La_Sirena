@@ -139,7 +139,8 @@ export function ProductCard({
           {p.category.toLowerCase().includes("pizza") ? (
             <div className="min-w-0 space-y-1 text-sm font-semibold" style={{ fontFamily: MONO }}>
               {p.sizes.map((size) => {
-                const stock = limiteStockDe(p, size.label);
+                // Disponible por tamaño restando todo lo del carrito.
+                const stock = limiteDe({ product: p, size: size.label }).max;
                 const agotadoTamano = stock === 0;
                 return (
                   <p
@@ -156,7 +157,11 @@ export function ProductCard({
               <span className={`font-bold text-lg ${atenuada ? "text-muted-foreground opacity-60" : "text-foreground"}`} style={{ fontFamily: MONO }}>
                 {fmt(p.price)}
               </span>
-              {limiteStockDe(p) !== undefined && <p className="text-xs text-muted-foreground">{limiteStockDe(p) === 0 ? "Agotado" : `Quedan ${limiteStockDe(p)}`}</p>}
+              {limiteStockDe(p) !== undefined && (() => {
+                // Disponible después de lo que ya hay en el carrito.
+                const quedan = Math.max(0, adicional ?? limiteStockDe(p) ?? 0);
+                return <p className="text-xs text-muted-foreground">{quedan === 0 ? "Agotado" : `Quedan ${quedan}`}</p>;
+              })()}
             </div>
           )}
           <div className="flex gap-2">
