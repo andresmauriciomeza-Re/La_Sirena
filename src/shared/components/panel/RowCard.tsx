@@ -51,7 +51,7 @@ const LISTADOS = {
   empleados: { nombre: "Empleado", avatar: "56px", datos: ["Cargo", "Contrato"] },
   usuarios: { nombre: "Usuario", avatar: "56px", datos: ["Tipo"] },
   roles: { nombre: "Cargo", datos: ["Personas con este cargo"] },
-  proveedores: { nombre: "Proveedor", datos: ["Correo", "Hablar con", "Teléfono"] },
+  proveedores: { nombre: "Proveedor", datos: ["Correo", "Teléfono"] },
   insumos: { nombre: "Insumo", centro: "Stock" },
   productos: { nombre: "Producto", avatar: "5.25rem", datos: ["Precio", "Quedan"] },
   categorias: { nombre: "Categoría", avatar: "2.5rem", datos: ["En el menú"] },

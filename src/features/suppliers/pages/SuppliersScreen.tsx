@@ -53,7 +53,6 @@ const emptySupplier = (): ProveedorFormValues => ({
   telefono: "",
   email: "",
   direccion: "",
-  asesorComercial: "",
   estado: "activo",
   // Punto 3.1: el alta arranca con "Persona Natural" preseleccionado; en
   // edición el valor lo manda el proveedor guardado (editForm.reset() lo
@@ -72,7 +71,6 @@ const emptySupplier = (): ProveedorFormValues => ({
   camaraComercioNombre: "",
   camaraComercioArchivo: "",
   fechaExpedicionCamara: "",
-  contactoNombre: "",
   contactoTelefono: "",
   contactoTelefonoFijo: "",
   contactoEmail: "",
@@ -80,8 +78,6 @@ const emptySupplier = (): ProveedorFormValues => ({
   repLegalApellidos: "",
   repLegalTipoDocumento: "",
   repLegalNumeroDocumento: "",
-  repLegalTelefono: "",
-  repLegalEmail: "",
 });
 
 import type { OrdenCompra, GestionCompra } from "@/features/purchase-orders/utils/purchase-orders";
@@ -194,7 +190,7 @@ export function SuppliersScreen({
       id: siguienteProveedorId(suppliers),
       nombre: nombreGuardado(v),
       nit: v.nit.trim(),
-      // Persona Jurídica: contacto comercial → asesor/teléfono/email (los que
+      // Persona Jurídica: contacto comercial → teléfono/email (los que
       // leen compras y órdenes). Persona Natural no los pide: quedan vacíos.
       ...contactoGuardado(v),
       direccion: (v.direccion ?? "").trim(),
@@ -250,7 +246,7 @@ export function SuppliersScreen({
       // recalcula desde Nombres+Apellidos / Razón social.
       nit: editItem.nit,
       nombre: renombrarRompeOrdenes ? editItem.nombre : nombreEditado,
-      // Persona Jurídica: el contacto comercial pisa asesor/teléfono/email;
+      // Persona Jurídica: el contacto comercial pisa teléfono/email;
       // en Persona Natural se conservan los valores anteriores.
       ...contactoGuardado(v, editItem),
       direccion: (v.direccion ?? "").trim() || (editItem.direccion ?? ""),
@@ -337,7 +333,6 @@ export function SuppliersScreen({
       // el valor en dígitos como siempre.
       telefono: editItem?.telefono ?? "",
       email: editItem?.email ?? "",
-      asesorComercial: editItem?.asesorComercial ?? "",
       direccion: editItem?.direccion ?? "",
       estado: editItem?.estado ?? "activo",
       // Punto 12: vacío si el proveedor no lo tiene registrado todavía.
@@ -354,8 +349,6 @@ export function SuppliersScreen({
       // aún no los guarda), así que arrancan en "".
       nombreComercial: editItem?.nombreComercial ?? "",
       contactoTelefonoFijo: editItem?.contactoTelefonoFijo ?? "",
-      repLegalTelefono: editItem?.repLegalTelefono ?? "",
-      repLegalEmail: editItem?.repLegalEmail ?? "",
       camaraComercioNombre: editItem?.camaraComercioNombre ?? "",
       camaraComercioArchivo: editItem?.camaraComercioArchivo ?? "",
       fechaExpedicionCamara: editItem?.fechaExpedicionCamara ?? "",
@@ -368,11 +361,8 @@ export function SuppliersScreen({
       // Jurídico antiguo se siembra desde ahí y no se pierde al editar.
       razonSocial: editItem?.tipoPersona === "Persona Jurídica" ? (editItem?.nombre ?? "") : "",
       // Contacto comercial: en Jurídica se siembra desde los campos viejos
-      // (asesor/teléfono/email) para que un proveedor antiguo no los pierda;
+      // (teléfono/email) para que un proveedor antiguo no los pierda;
       // en Natural el formulario no lo muestra.
-      contactoNombre: editItem?.tipoPersona === "Persona Jurídica"
-        ? (editItem?.contactoNombre ?? editItem?.asesorComercial ?? "")
-        : (editItem?.contactoNombre ?? ""),
       contactoTelefono: editItem?.tipoPersona === "Persona Jurídica"
         ? (editItem?.contactoTelefono ?? editItem?.telefono ?? "")
         : (editItem?.contactoTelefono ?? ""),
@@ -577,7 +567,7 @@ export function SuppliersScreen({
           etiqueta="Buscar un proveedor"
           value={search}
           onChange={e => { setSearch(e.target.value); setPage(1); }}
-          placeholder="Escribe el nombre, el NIT o el nombre del asesor"
+          placeholder="Escribe el nombre o el NIT"
         />
       </BarraFiltros>
 
@@ -611,7 +601,6 @@ export function SuppliersScreen({
                 detalle={`${s.tipoPersona === "Persona Jurídica" ? "Empresa" : s.tipoPersona === "Persona Natural" ? "Persona" : "Proveedor"} · NIT ${formatoNit(s.nit)}`}
                 datos={[
                   { etiqueta: "Correo", valor: s.email || (s as Supplier).contactoEmail || "—" },
-                  { etiqueta: "Hablar con", valor: s.asesorComercial || (s as Supplier).contactoNombre || "—" },
                   { etiqueta: "Teléfono", valor: s.telefono || (s as Supplier).contactoTelefono || "—" },
                 ]}
                 estado={<EstadoPill tono={apagado ? "gris" : "verde"}>{apagado ? "Apagado" : "Activo"}</EstadoPill>}

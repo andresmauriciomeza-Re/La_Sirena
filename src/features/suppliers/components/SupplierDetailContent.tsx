@@ -73,8 +73,6 @@ export function DetalleContenido({ s, parte }: { s: Supplier; parte: "datos" | "
                 valor: v([s.repLegalNombres ?? "", s.repLegalApellidos ?? ""].map(x => x.trim()).filter(Boolean).join(" ")),
               },
               { etiqueta: "Documento", valor: documento(s.repLegalTipoDocumento, s.repLegalNumeroDocumento) },
-              { etiqueta: "Celular", valor: v(s.repLegalTelefono) },
-              { etiqueta: "Correo", valor: v(s.repLegalEmail) },
             ]} />
           </SeccionFormulario>
         </>
@@ -82,7 +80,6 @@ export function DetalleContenido({ s, parte }: { s: Supplier; parte: "datos" | "
       {esJuridica && parte === "contacto" && (
           <SeccionFormulario plano titulo="Con quién hablar para pedir">
             <DatosDetalle datos={[
-              { etiqueta: "Asesor", valor: v(s.contactoNombre || s.asesorComercial) },
               { etiqueta: "Teléfono", valor: v(s.contactoTelefono || s.telefono) },
               { etiqueta: "Teléfono fijo", valor: v(s.contactoTelefonoFijo) },
               { etiqueta: "Correo", valor: v(s.contactoEmail || s.email) },
@@ -96,7 +93,6 @@ export function DetalleContenido({ s, parte }: { s: Supplier; parte: "datos" | "
         <SeccionFormulario plano titulo="Datos del proveedor">
           <DatosDetalle datos={[
             { etiqueta: "Nombre", valor: v(s.nombre) },
-            { etiqueta: "Asesor", valor: v(s.asesorComercial) },
             { etiqueta: "Teléfono", valor: v(s.telefono) },
             { etiqueta: "Correo", valor: v(s.email) },
             { etiqueta: "Dirección", valor: v(s.direccion) },
