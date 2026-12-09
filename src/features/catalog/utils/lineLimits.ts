@@ -18,20 +18,15 @@ export type LineaLimiteRef = {
     todas las unidades, y eso NO es agotado. */
 export type LimiteLinea = { max: number | undefined; elaborado: boolean; stock?: number };
 
-/** Mensaje exacto al llegar al máximo (Bloque 5, punto 4): tanto pizzas/
-    lasañas (pre-hechas) como bebidas se limitan por su STOCK FÍSICO, así que
-    ambos hablan de unidades disponibles. */
+/** Mensaje al llegar al máximo (Bloque 5, punto 4): siempre el mismo texto
+    corto, sin importar producto, tamaño ni tipo. Los parámetros se conservan
+    para no tocar a quienes la llaman. */
 export const mensajeMaximoDe = (
-  nombre: string,
-  max: number,
-  tamano: string | undefined,
-  elaborado: boolean,
-): string =>
-  elaborado
-  ? ["Mediana", "Grande"].includes(tamano ?? "")
-    ? `Solo ${max === 1 ? "queda" : "quedan"} ${max} ${max === 1 ? "porción" : "porciones"} de ${nombre} ${tamano} ${max === 1 ? "disponible" : "disponibles"}`
-    : `Solo quedan ${max} ${nombre}${tamano ? ` ${tamano}` : ""} disponibles`
-    : `Máximo disponible: ${max}. No hay más unidades de ${nombre}`;
+  _nombre: string,
+  _max: number,
+  _tamano: string | undefined,
+  _elaborado: boolean,
+): string => "Máximo alcanzado";
 
 /** Cantidad ajustada al rango permitido: nunca baja de 1 y nunca pasa del
     máximo (si se pasa —escribiendo o sumando— se ajusta sola y el aviso lo
