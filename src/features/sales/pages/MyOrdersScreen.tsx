@@ -229,12 +229,8 @@ export function MisPedidosScreen({ pedidos: _pedidos = [], usuarioNombre: _usuar
   const [paso, setPaso] = useState<1 | 2>(1);
   const [metodo, setMetodo] = useState<"Nequi" | "Bancolombia" | "">("");
   const [compComprobante, setCompComprobante] = useState("");
-  const [montoIngresado, setMontoIngresado] = useState("");
-  const [montoTocado, setMontoTocado] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const enviandoRef = useRef(false);
-  const montoDeclarado = Number(montoIngresado);
-  const montoValido = /^\d+$/.test(montoIngresado) && Number.isSafeInteger(montoDeclarado) && montoDeclarado > 0;
   const { subir, subiendo } = useSubirArchivo();
   const compFileRef = useRef<HTMLInputElement | null>(null);
   /** Visor del comprobante de devolución (rechazo por dinero faltante). */
@@ -254,7 +250,9 @@ export function MisPedidosScreen({ pedidos: _pedidos = [], usuarioNombre: _usuar
 
   const resumenCompletar = completarId ? resumenes[completarId] : undefined;
   const puedeEnviar = Boolean(pedidoCompletar && puedeEnviarFaltante(pedidoCompletar, resumenCompletar));
-  const listoParaEnviar = puedeEnviar && montoValido && Boolean(metodo && compComprobante) && !subiendo && !enviando;
+  // El monto que se envía es siempre el faltante que se muestra en pantalla.
+  const faltante = resumenCompletar?.falta ?? 0;
+  const listoParaEnviar = puedeEnviar && faltante > 0 && Boolean(metodo && compComprobante) && !subiendo && !enviando;
 
   useEffect(() => {
     if (completarId && !puedeEnviar && !subiendo && !enviando) setCompletarId(null);
@@ -336,8 +334,6 @@ export function MisPedidosScreen({ pedidos: _pedidos = [], usuarioNombre: _usuar
 
   // Limpieza del modal al abrir/cerrar.
   const abrirCompletar = (id: string) => {
-    setMontoIngresado("");
-    setMontoTocado(false);
     setCompletarId(id);
     setPaso(1);
     setMetodo("");
@@ -376,7 +372,7 @@ export function MisPedidosScreen({ pedidos: _pedidos = [], usuarioNombre: _usuar
       const { id_pago } = await subirComprobanteVenta(completarId, {
         tipo: metodo,
         comprobante: compComprobante,
-        monto_declarado: montoDeclarado,
+        monto_declarado: faltante,
       });
       setMisPedidos((pedidos) => pedidos.map((pedido) => pedido.id === completarId
         ? { ...pedido, estado: "Por verificar", estadoCliente: "Pendiente" }
@@ -388,13 +384,13 @@ export function MisPedidosScreen({ pedidos: _pedidos = [], usuarioNombre: _usuar
           ...anteriores,
           [completarId]: {
             ...resumen,
-            en_revision: resumen.en_revision + montoDeclarado,
+            en_revision: resumen.en_revision + faltante,
             pagos: [...resumen.pagos, {
               id_pago,
               fecha: new Date().toISOString(),
               comprobante: compComprobante,
               estado: "Pendiente",
-              monto_declarado: montoDeclarado,
+              monto_declarado: faltante,
               monto_confirmado: null,
             }],
           },
@@ -838,7 +834,7 @@ export function MisPedidosScreen({ pedidos: _pedidos = [], usuarioNombre: _usuar
 
       {/* ── Modal: Completar pago (falta de dinero) ── */}
       {completarId && pedidoCompletar && resumenCompletar && (() => {
-        const { total, falta: faltante, recibido: pagado } = resumenCompletar;
+        const { total, recibido: pagado } = resumenCompletar;
         return (
           <div className="fixed inset-0 z-[80] bg-black/60 backdrop-blur-sm overflow-y-auto">
             <div className="flex min-h-full items-center justify-center p-4">
@@ -927,35 +923,6 @@ export function MisPedidosScreen({ pedidos: _pedidos = [], usuarioNombre: _usuar
                           });
                         }}
                       />
-                      <div>
-                        <label htmlFor="monto-pago-faltante" className="block text-sm font-semibold">
-                          ¿Cuánto enviaste?
-                        </label>
-                        <input
-                          id="monto-pago-faltante"
-                          type="text"
-                          inputMode="numeric"
-                          pattern="[0-9]+"
-                          required
-                          disabled={enviando}
-                          value={montoIngresado}
-                          onChange={(event) => {
-                            setMontoIngresado(event.target.value);
-                            setMontoTocado(true);
-                          }}
-                          onBlur={() => setMontoTocado(true)}
-                          aria-invalid={montoTocado && !montoValido}
-                          aria-describedby="mensaje-monto-pago"
-                          className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
-                        />
-                        <p id="mensaje-monto-pago" aria-live="polite" className="mt-1 text-sm text-foreground">
-                          {montoTocado && !montoValido
-                            ? "Ingresa un monto en pesos mayor que 0, solo con números."
-                            : montoValido && montoDeclarado > faltante
-                              ? "Estás enviando más de lo que falta"
-                              : null}
-                        </p>
-                      </div>
                     </>
                   )}
                 </div>
