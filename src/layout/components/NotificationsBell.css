@@ -1,0 +1,38 @@
+.notification-bell-icon {
+  transform-origin: 50% 10%;
+}
+
+.notification-bell-icon--active {
+  color: #991B1B;
+  animation: notification-bell-nudge 5s ease-in-out infinite;
+}
+
+@keyframes notification-bell-nudge {
+  0%,
+  12%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+
+  2% {
+    transform: translateY(-4px) rotate(-13deg);
+  }
+
+  4% {
+    transform: translateY(-4px) rotate(13deg);
+  }
+
+  7% {
+    transform: translateY(-2px) rotate(-9deg);
+  }
+
+  10% {
+    transform: translateY(0) rotate(5deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notification-bell-icon--active {
+    animation: none;
+  }
+}

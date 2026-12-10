@@ -7,6 +7,7 @@ import { LanguageSelector } from "@/shared/components/LanguageSelector";
 import { CambiarRolMenu } from "@/shared/components/SwitchRoleMenu";
 import { RutaPagina } from "@/shared/components/panel/PageBreadcrumb";
 import { NAV_SECTIONS } from "@/shared/utils/navigation";
+import { NotificationsBell } from "./NotificationsBell";
 
 export function AdminTopBar({
   current,
@@ -97,6 +98,7 @@ export function AdminTopBar({
           <Store size={24} aria-hidden="true" />
           <span>{t("menu.verTienda")}</span>
         </button>
+        <NotificationsBell navigate={navigate} />
         <button
           type="button"
           onClick={() => navigate("profile")}
