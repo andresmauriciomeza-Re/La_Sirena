@@ -245,6 +245,181 @@ export interface ResumenPagosVenta {
   }>;
 }
 
+export interface ComprobanteAutorizado {
+  blob: Blob;
+  mimeType: "image/jpeg" | "image/png" | "image/webp" | "application/pdf";
+}
+
+interface ErrorRespuestaComprobante {
+  status?: number;
+  code?: string;
+  cause?: {
+    response?: {
+      status?: number;
+      data?: unknown;
+    };
+  };
+}
+
+interface PermisoComprobanteApi {
+  url: string;
+  vigencia_segundos: number;
+}
+
+const MIME_COMPROBANTE_PERMITIDOS = new Set<ComprobanteAutorizado["mimeType"]>([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "application/pdf",
+]);
+
+const baseApiComprobantes = () => {
+  const base = new URL(api.defaults.baseURL || "/api", window.location.origin);
+  const path = base.pathname.replace(/\/+$/, "") || "/api";
+  return { origin: base.origin, path };
+};
+
+const extraerIdComprobante = (referencia: string): string => {
+  const { origin, path } = baseApiComprobantes();
+  const url = new URL(referencia, origin);
+  const match = url.pathname.match(
+    new RegExp(`^${path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/comprobantes/([\\da-f-]{36})$`, "i"),
+  );
+  if (
+    url.origin !== origin ||
+    url.search ||
+    url.hash ||
+    !match ||
+    !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(match[1])
+  ) {
+    throw new Error("La referencia del comprobante no es válida.");
+  }
+  return match[1];
+};
+
+export const esReferenciaComprobantePrivado = (referencia: string): boolean =>
+  /(?:^|\/)api\/comprobantes\//i.test(referencia);
+
+const rutaArchivoAutorizada = (ruta: string, id: string): string => {
+  const { origin, path } = baseApiComprobantes();
+  const url = new URL(ruta, origin);
+  if (
+    url.origin !== origin ||
+    url.hash ||
+    url.pathname !== `${path}/comprobantes/${id}/archivo` ||
+    !url.searchParams.get("permiso")
+  ) {
+    throw new Error("El servidor devolvió una ruta de comprobante no válida.");
+  }
+  return `${url.pathname.slice(path.length)}${url.search}`;
+};
+
+const tipoMimeComprobante = async (
+  datos: ArrayBuffer,
+  mimeHeader: string,
+): Promise<ComprobanteAutorizado["mimeType"]> => {
+  const mime = mimeHeader.split(";", 1)[0].trim().toLowerCase();
+  if (MIME_COMPROBANTE_PERMITIDOS.has(mime as ComprobanteAutorizado["mimeType"])) {
+    return mime as ComprobanteAutorizado["mimeType"];
+  }
+
+  const bytes = new Uint8Array(datos, 0, Math.min(datos.byteLength, 12));
+  const texto = String.fromCharCode(...bytes);
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  if (texto.startsWith("\x89PNG\r\n\x1a\n")) return "image/png";
+  if (texto.startsWith("RIFF") && texto.slice(8, 12) === "WEBP") return "image/webp";
+  if (texto.startsWith("%PDF-")) return "application/pdf";
+  throw new Error("El formato del comprobante no es compatible.");
+};
+
+const solicitarArchivoComprobante = async (
+  referencia: string,
+  sessionToken: string,
+  signal: AbortSignal,
+): Promise<ComprobanteAutorizado> => {
+  const id = extraerIdComprobante(referencia);
+  const { data: permiso } = await api.get<PermisoComprobanteApi>(
+    `/comprobantes/${encodeURIComponent(id)}`,
+    { sessionToken, signal },
+  );
+  if (
+    typeof permiso?.url !== "string" ||
+    !Number.isFinite(permiso.vigencia_segundos) ||
+    permiso.vigencia_segundos <= 0
+  ) {
+    throw new Error("El servidor no pudo autorizar la visualización del comprobante.");
+  }
+
+  const ruta = rutaArchivoAutorizada(permiso.url, id);
+  const { data, headers } = await api.get<ArrayBuffer>(ruta, {
+    responseType: "arraybuffer",
+    sessionToken,
+    signal,
+  });
+  const mimeType = await tipoMimeComprobante(
+    data,
+    String(headers["content-type"] ?? ""),
+  );
+  return { blob: new Blob([data], { type: mimeType }), mimeType };
+};
+
+const leerErrorComprobante = async (
+  error: unknown,
+): Promise<{ status?: number; code?: string }> => {
+  const actual = error as ErrorRespuestaComprobante | null;
+  const response = actual?.cause?.response;
+  let cuerpo = response?.data;
+
+  if (cuerpo instanceof Blob) {
+    cuerpo = await cuerpo.text();
+  } else if (cuerpo instanceof ArrayBuffer) {
+    cuerpo = new TextDecoder().decode(cuerpo);
+  }
+
+  if (typeof cuerpo === "string") {
+    try {
+      cuerpo = JSON.parse(cuerpo) as unknown;
+    } catch {
+      cuerpo = null;
+    }
+  }
+
+  const datos = cuerpo && typeof cuerpo === "object"
+    ? cuerpo as { error?: { code?: unknown }; code?: unknown }
+    : null;
+  const code = typeof actual?.code === "string"
+    ? actual.code
+    : typeof datos?.error?.code === "string"
+      ? datos.error.code
+      : typeof datos?.code === "string"
+        ? datos.code
+        : undefined;
+
+  return { status: actual?.status ?? response?.status, code };
+};
+
+export async function obtenerComprobanteAutorizado(
+  referencia: string,
+  sessionToken: string,
+  signal: AbortSignal,
+): Promise<ComprobanteAutorizado> {
+  for (let intento = 0; intento < 2; intento += 1) {
+    try {
+      return await solicitarArchivoComprobante(referencia, sessionToken, signal);
+    } catch (error) {
+      const { status, code } = await leerErrorComprobante(error);
+      if (
+        intento === 0 &&
+        status === 410 &&
+        code === "COMPROBANTE_ACCESO_VENCIDO" &&
+        !signal.aborted
+      ) continue;
+      throw error;
+    }
+  }
+  throw new Error("El comprobante no está disponible.");
+}
+
 export async function obtenerPagosVenta(id: string, signal?: AbortSignal) {
   const { data } = await api.get<ResumenPagosVenta>(`/ventas/${id}/pagos`, { signal });
   return data;

@@ -1,13 +1,15 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, Clock, FileText, Printer, ZoomIn } from "lucide-react";
 import { BotonAccion } from "@/shared/components/buttons/ActionButton";
 import { DatosDetalle, Historial } from "@/shared/components/panel/DetailData";
 import { EstadoPill, type TonoPill } from "@/shared/components/panel/StatusPill";
-import { esComprobantePdf } from "@/shared/utils/receipt";
+import { esComprobantePdf, mimeComprobanteDeReferencia } from "@/shared/utils/receipt";
 import { formatearFechaHora, formatearHora } from "@/shared/utils/time";
 import { PagoPill } from "@/features/sales/components/PaymentPill";
-import type { ResumenPagosVenta } from "@/features/sales/services/salesApi";
+import { esReferenciaComprobantePrivado, obtenerComprobanteAutorizado, type ResumenPagosVenta } from "@/features/sales/services/salesApi";
 import { etiquetaEstadoVenta, fmtCOP, VENTA_STATUS_LABEL, type Venta } from "@/features/sales/utils/sales";
+import { obtenerToken } from "@/shared/services/authService";
+import { useAuth } from "@/shared/contexts/AuthContext";
 
 const PRODUCTOS_POR_PAGINA = 5;
 
@@ -80,16 +82,91 @@ function ProductosVenta({ venta }: { venta: Venta }) {
   );
 }
 
+export interface ContenidoComprobante {
+  src?: string;
+  blob?: Blob;
+  mimeType?: string;
+}
+
 export function ComprobanteDetalle({ url, etiqueta = "Comprobante", onAmpliar }: {
   url: string;
   etiqueta?: string;
-  onAmpliar: (url: string) => void;
+  onAmpliar: (contenido: ContenidoComprobante) => void;
 }) {
-  return esComprobantePdf(url) ? (
-    <BotonAccion href={url} target="_blank" rel="noopener noreferrer" icono={FileText}>Abrir comprobante (PDF)</BotonAccion>
-  ) : (
-    <button type="button" aria-label={`Ampliar ${etiqueta.toLowerCase()}`} className="pn-vdet__foto" onClick={() => onAmpliar(url)}>
-      <img src={url} alt="" />
+  const { isLoggedIn, loggedInUserId } = useAuth();
+  const [contenido, setContenido] = useState<ContenidoComprobante | null>(null);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState(false);
+  const urlTemporalRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let vigente = true;
+    urlTemporalRef.current = null;
+    setContenido(null);
+    setCargando(true);
+    setError(false);
+
+    if (!esReferenciaComprobantePrivado(url)) {
+      const mimeType = mimeComprobanteDeReferencia(url);
+      setContenido({ src: url, mimeType });
+      setCargando(false);
+      return () => controller.abort();
+    }
+
+    const token = isLoggedIn ? obtenerToken() : null;
+    if (!token) {
+      setError(true);
+      setCargando(false);
+      return () => controller.abort();
+    }
+
+    void obtenerComprobanteAutorizado(url, token, controller.signal)
+      .then(({ blob, mimeType }) => {
+        if (!vigente) return;
+        const src = URL.createObjectURL(blob);
+        urlTemporalRef.current = src;
+        setContenido({ src, blob, mimeType });
+        setCargando(false);
+      })
+      .catch(() => {
+        if (!vigente || controller.signal.aborted) return;
+        setError(true);
+        setCargando(false);
+      });
+
+    return () => {
+      vigente = false;
+      controller.abort();
+      if (urlTemporalRef.current) URL.revokeObjectURL(urlTemporalRef.current);
+      urlTemporalRef.current = null;
+    };
+  }, [url, isLoggedIn, loggedInUserId]);
+
+  const pdf = contenido ? esComprobantePdf(contenido.src ?? url, contenido.mimeType) : false;
+  if (cargando) return <p role="status" className="pn-vdet__nota">Cargando comprobante…</p>;
+  if (error || !contenido) return <p role="status" className="pn-vdet__nota">Este comprobante no está disponible para su visualización.</p>;
+  return (
+    <button
+      type="button"
+      aria-label={`Ampliar ${etiqueta.toLowerCase()}`}
+      className="pn-vdet__foto"
+      onClick={() => onAmpliar(contenido)}
+    >
+      {pdf ? (
+        <span className="flex h-28 items-center justify-center gap-2"><FileText aria-hidden="true" /> PDF</span>
+      ) : (
+        <img
+          src={contenido.src}
+          alt=""
+          onError={() => {
+            if (urlTemporalRef.current) URL.revokeObjectURL(urlTemporalRef.current);
+            urlTemporalRef.current = null;
+            setContenido(null);
+            setError(true);
+          }}
+        />
+      )}
       <span><ZoomIn aria-hidden="true" /> Ampliar</span>
     </button>
   );
