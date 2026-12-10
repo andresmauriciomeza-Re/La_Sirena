@@ -6,6 +6,9 @@ import { esComprobantePdf } from "@/shared/utils/receipt";
 const MONO = "var(--font-texto)";
 const fmt = (n: number) => `$${n.toLocaleString("es-CO")}`;
 
+/** Llave real de la cuenta (Nequi y Bancolombia). Es texto para conservar los ceros iniciales. */
+const LLAVE_CUENTA = "0092157845";
+
 /** Datos de la cuenta a la que se hace el depósito. `llave` es la llave de la
     cuenta (interbancaria/Nequi) por si el cliente prefiere enviar el dinero con
     ella en vez del número, */
@@ -18,7 +21,7 @@ export const PAYMENT_INFO: Record<
       "Número Nequi: 310 555 1234",
       "Titular: La Sirena Pizza",
     ],
-    llave: "310 555 1234",
+    llave: LLAVE_CUENTA,
   },
   Bancolombia: {
     lines: [
@@ -26,7 +29,7 @@ export const PAYMENT_INFO: Record<
       "Titular: La Sirena Pizza SAS",
       "NIT: 900.123.456-7",
     ],
-    llave: "900 123 456 789",
+    llave: LLAVE_CUENTA,
   },
 };
 
