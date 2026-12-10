@@ -24,7 +24,7 @@ import type { CategoriaGuardar } from "@/features/product-categories/pages/Produ
 import type { CategoriaProducto, EstadoCategoria } from "@/features/product-categories/utils/product-categories";
 import type { Cliente } from "@/features/customers/utils/customers";
 import { fullAccesos } from "@/features/roles/utils/roles";
-import { KEY, ACCION_EXCEL, type AccesosMap, type Rol } from "@/features/roles/utils/roles";
+import { KEY, ACCION_EXCEL, type Accion, type AccesosMap, type Rol } from "@/features/roles/utils/roles";
 import type { Contratacion } from "@/features/employees/utils/employees";
 import { obtenerMiContratacion } from "@/shared/services/employeesService";
 import type { CategoriaInsumo } from "@/features/supplies/utils/supplies";
@@ -401,25 +401,52 @@ function AppContent() {
       ficha. Si falla NO se vuelve a datos de ejemplo: queda el error con
       "Reintentar". */
   const cargarInsumosFichas = async (productosCargados?: Producto[]): Promise<boolean> => {
+    const puedeConsultarCategorias =
+      puedeAcceder("Compras", "Insumos") ||
+      puedeAcceder("Compras", "Compra", "Crear") ||
+      puedeAcceder("Compras", "Orden de Compra");
+    const puedeConsultarInsumos =
+      puedeAcceder("Compras", "Insumos") ||
+      puedeAcceder("Producción", "Productos") ||
+      puedeAcceder("Producción", "Orden de Producción");
+    const puedeConsultarFichas =
+      puedeAcceder("Producción", "Productos") ||
+      puedeAcceder("Compras", "Insumos") ||
+      puedeAcceder("Producción", "Orden de Producción");
+
+    if (!puedeConsultarCategorias && !puedeConsultarInsumos && !puedeConsultarFichas) {
+      return false;
+    }
+
     setInsumosCargando(true);
     setErrorInsumos(null);
     try {
       const [categorias, datosInsumos, fichasVigentes] = await Promise.all([
-        listarCategoriasInsumo(),
-        listarInsumos(),
-        obtenerFichasVigentes(),
+        puedeConsultarCategorias ? listarCategoriasInsumo() : Promise.resolve(null),
+        puedeConsultarInsumos ? listarInsumos() : Promise.resolve(null),
+        puedeConsultarFichas ? obtenerFichasVigentes() : Promise.resolve(null),
       ]);
-      setCategoriasInsumo(categorias);
-      setInsumos(datosInsumos.insumos);
+      if (categorias !== null) setCategoriasInsumo(categorias);
+      if (datosInsumos !== null) setInsumos(datosInsumos.insumos);
       // Las fichas de producto insumo ya vienen dentro de cada insumo; las de
       // producto (pizzas, lasañas) llegan por su cuenta y aquí se les añaden
       // sus "Porciones por tamaño".
       const base = productosCargados ?? productos;
-      const fichasDeProducto = mapearFichasApi(
-        fichasVigentes.filter((f) => f.id_insumo == null || f.id_insumo === ""),
-        (id) => configDeProducto(id, base),
-      );
-      setFichasPorProducto({ ...datosInsumos.fichas, ...fichasDeProducto });
+      const fichasDeProducto = fichasVigentes === null
+        ? null
+        : mapearFichasApi(
+          fichasVigentes.filter((f) => f.id_insumo == null || f.id_insumo === ""),
+          (id) => configDeProducto(id, base),
+        );
+      if (datosInsumos !== null && fichasDeProducto !== null) {
+        setFichasPorProducto({ ...datosInsumos.fichas, ...fichasDeProducto });
+      } else if (datosInsumos !== null || fichasDeProducto !== null) {
+        setFichasPorProducto((actuales) => ({
+          ...actuales,
+          ...(datosInsumos?.fichas ?? {}),
+          ...(fichasDeProducto ?? {}),
+        }));
+      }
       return true;
     } catch (error) {
       setErrorInsumos(mensajeErrorInsumos(error, "No se pudieron cargar los insumos."));
@@ -516,23 +543,6 @@ function AppContent() {
       setComprasCargadas(true);
     }
   };
-
-  useEffect(() => {
-    if (!isLoggedIn || !restauracionSesionLista) return;
-    void (async () => {
-      // Primero los productos: las fichas necesitan su categoría para armar
-      // los tamaños de "Porciones por tamaño".
-      const productosCargados = await cargarProductosGestion();
-      await Promise.all([
-        cargarInsumosFichas(productosCargados ?? productos),
-        cargarOrdenes(),
-        cargarNoConformes(),
-        cargarProveedores(),
-        cargarOrdenesCompra(),
-        cargarCompras(),
-      ]);
-    })();
-  }, [isLoggedIn, restauracionSesionLista]);
 
   // Las categorías de la gestión se cargan al entrar a su pantalla: el backend
   // exige el permiso "Ver" de Categoría de Producto y así nadie sin él recibe
@@ -841,9 +851,49 @@ function AppContent() {
   // clave y la migración única "sivpro.migracion.dashboardPermiso.v1" se la
   // agrega a los datos viejos; si super admin se la quita, deja de verlo.
   const esSuperAdminSesion = loggedInUser?.esSuperAdmin === true;
+  const puedeAcceder = (modulo: string, permiso: string, accion: Accion = "Ver") =>
+    esSuperAdminSesion || (loggedInAccesos[KEY(modulo, permiso)]?.includes(accion) ?? false);
   const hasDashboardAccess =
     esSuperAdminSesion || (loggedInAccesos[DASHBOARD_PERM_KEY]?.includes("Ver") ?? false);
   const adminHomeScreen: Screen = hasDashboardAccess ? "dashboard" : "inicio";
+
+  useEffect(() => {
+    if (!isLoggedIn || !restauracionSesionLista || (!loggedInRol && !esSuperAdminSesion)) return;
+    void (async () => {
+      const puedeVer = (modulo: string, permiso: string) =>
+        puedeAcceder(modulo, permiso);
+
+      // Primero los productos: las fichas necesitan su categoría para armar
+      // los tamaños de "Porciones por tamaño".
+      const productosCargados = puedeVer("Producción", "Productos")
+        ? await cargarProductosGestion()
+        : null;
+      const tareas: Promise<unknown>[] = [];
+      if (
+        puedeAcceder("Compras", "Insumos") ||
+        puedeAcceder("Producción", "Productos") ||
+        puedeAcceder("Producción", "Orden de Producción") ||
+        puedeAcceder("Compras", "Compra", "Crear") ||
+        puedeAcceder("Compras", "Orden de Compra")
+      ) {
+        tareas.push(cargarInsumosFichas(productosCargados ?? productos));
+      }
+      if (puedeVer("Producción", "Orden de Producción")) tareas.push(cargarOrdenes());
+      if (puedeVer("Producción", "Producto No Conforme")) tareas.push(cargarNoConformes());
+      if (
+        puedeVer("Compras", "Proveedores") ||
+        puedeVer("Compras", "Compra") ||
+        puedeVer("Compras", "Orden de Compra")
+      ) {
+        tareas.push(cargarProveedores());
+      }
+      if (puedeVer("Compras", "Orden de Compra") || puedeVer("Compras", "Compra")) {
+        tareas.push(cargarOrdenesCompra());
+      }
+      if (puedeVer("Compras", "Compra")) tareas.push(cargarCompras());
+      await Promise.all(tareas);
+    })();
+  }, [isLoggedIn, restauracionSesionLista, loggedInUserId, rolActivoIdValido, esSuperAdminSesion]);
 
   // Cliente público = solo el rol "Cliente". Un empleado activo con contratación
   // vigente también trae Empleado y sus cargos, así que va al panel y ofrece el
@@ -942,6 +992,10 @@ function AppContent() {
   const [sidebarMovilAbierto, setSidebarMovilAbierto] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const firstNavRef = useRef<HTMLButtonElement | null>(null);
+  const cerrarSidebarMovil = () => {
+    menuButtonRef.current?.focus();
+    setSidebarMovilAbierto(false);
+  };
 
   // Un usuario sin ficha o sin rol activo no es una sesión válida. La cuenta
   // legacy de cliente es la única excepción porque no tiene ficha en usuarios.
@@ -1012,8 +1066,7 @@ function AppContent() {
     if (!isAdmin || !esMovil || !sidebarMovilAbierto) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setSidebarMovilAbierto(false);
-        setTimeout(() => menuButtonRef.current?.focus(), 0);
+        cerrarSidebarMovil();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -2024,7 +2077,17 @@ function AppContent() {
     if (esPanel && recursos.has("categorias-productos") && puedeVer("Producción", "Categoría de Producto")) {
       consultas.push(cargarCategoriasGestion());
     }
-    if (esPanel && recursos.has("insumos") && puedeVer("Compras", "Insumos")) {
+    if (
+      esPanel &&
+      recursos.has("insumos") &&
+      (
+        puedeAcceder("Compras", "Insumos") ||
+        puedeAcceder("Producción", "Productos") ||
+        puedeAcceder("Producción", "Orden de Producción") ||
+        puedeAcceder("Compras", "Compra", "Crear") ||
+        puedeAcceder("Compras", "Orden de Compra")
+      )
+    ) {
       consultas.push(cargarInsumosFichas());
     }
     if (esPanel && recursos.has("ordenes-produccion") && puedeVer("Producción", "Orden de Producción")) {
@@ -2425,7 +2488,7 @@ function AppContent() {
         setSidebarMovilAbierto(true);
         requestAnimationFrame(() => firstNavRef.current?.focus());
       } else {
-        setSidebarMovilAbierto(false);
+        cerrarSidebarMovil();
       }
     } else {
       // El foco sigue en la flecha, que cambia de lugar al contraer o expandir.
@@ -2491,10 +2554,7 @@ function AppContent() {
               esSuperAdminSesion={esSuperAdminSesion}
               hasDashboardAccess={hasDashboardAccess}
               esMovil={esMovil}
-              onCerrarMovil={() => {
-                setSidebarMovilAbierto(false);
-                setTimeout(() => menuButtonRef.current?.focus(), 0);
-              }}
+              onCerrarMovil={cerrarSidebarMovil}
               firstNavRef={firstNavRef}
             />
           </Suspense>
@@ -3392,7 +3452,7 @@ function AppContent() {
       {isAdmin && esMovil && sidebarMovilAbierto && (
         <div
           className="fixed inset-0 z-20 bg-black/50"
-          onClick={() => setSidebarMovilAbierto(false)}
+          onClick={cerrarSidebarMovil}
           aria-hidden
         />
       )}

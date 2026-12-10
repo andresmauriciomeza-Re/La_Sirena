@@ -480,6 +480,7 @@ export function ProductDetailScreen({
                 <img
                   src={related.image}
                   alt=""
+                  onError={onErrorImagen}
                   loading="lazy"
                   className={`aspect-[4/3] w-full ${verImagenCompleta(related) ? "object-contain" : "object-cover"}`}
                 />
