@@ -21,7 +21,6 @@ import { motion, AnimatePresence } from "motion/react";
 import { Search, X, ChevronLeft, Check, CheckCircle2, Clock, AlertCircle, ShieldCheck, ShieldX, Printer, FileText, Undo2, CalendarDays, Ban } from "lucide-react";
 import { toast } from "sonner";
 import { normalizarTexto } from "@/shared/utils/names";
-import { esComprobantePdf } from "@/shared/utils/receipt";
 import { BotonDescargarExcel } from "@/shared/components/buttons/DownloadExcelButton";
 import { filtrarDocumento, MarcaObligatorio, normalizarNombre, validarDocumento } from "@/shared/components/FormInputs";
 import { OPCIONES_TIPO_DOCUMENTO } from "@/shared/utils/documentTypes";
@@ -44,10 +43,11 @@ import { type Venta, type VentaStatus, type DetalleProd, type MetodoPago, type C
 import { etiquetaEstadoVenta } from "@/features/sales/utils/sales";
 import { ConfirmModal } from "@/features/sales/components/ConfirmModal";
 import { CampoComprobante } from "@/features/sales/components/ReceiptField";
-import { ComprobanteDetalle, DetalleVenta } from "@/features/sales/components/SaleDetail";
+import { ComprobanteDetalle, DetalleVenta, type ContenidoComprobante } from "@/features/sales/components/SaleDetail";
 import { VentanaAccesible } from "@/shared/components/panel/ConfirmDialog";
 import { Asterisco, CampoFormulario, TextoError } from "@/shared/components/panel/FormField";
 import { useIdioma } from "@/shared/i18n";
+import { useAuth } from "@/shared/contexts/AuthContext";
 
 const SERIF = "var(--font-titulo)";
 const MONO = "var(--font-texto)";
@@ -1299,6 +1299,7 @@ export function VentasScreen({
   canExportExcel?: boolean;
 }) {
   const { t } = useIdioma();
+  const { isLoggedIn, loggedInUserId } = useAuth();
   const { search, setSearch, estadoFiltro, setEstadoFiltro, page, setPage, filtered, paged } = useSales(pedidos);
   const [showCreate, setShowCreate] = useState(false);
   const [detailItem, setDetailItem] = useState<Venta | null>(null);
@@ -1420,7 +1421,10 @@ export function VentasScreen({
   const { subir: subirAnulacion, subiendo: subiendoAnulacion } = useSubirArchivo();
   const anularFileRef = useRef<HTMLInputElement | null>(null);
   /** Imagen abierta en el visor ampliado (comprobante u otro). */
-  const [visorSrc, setVisorSrc] = useState<string | null>(null);
+  const [visorComprobante, setVisorComprobante] = useState<ContenidoComprobante | null>(null);
+  useLayoutEffect(() => {
+    setVisorComprobante(null);
+  }, [isLoggedIn, loggedInUserId]);
   /** Venta cuya factura se va a emitir. */
   const [facturaVenta, setFacturaVenta] = useState<Venta | null>(null);
   const [anchoTirilla, setAnchoTirilla] = useState<AnchoTirilla>(80);
@@ -1503,6 +1507,7 @@ export function VentasScreen({
   const cerrarDetalle = () => {
     if (operacionPagoRef.current) return;
     resetVerificacion();
+    setVisorComprobante(null);
     setDetailItem(null);
   };
 
@@ -2145,7 +2150,7 @@ export function VentasScreen({
               {comprobante && (
                 <div className="pn-vdet__devolucion">
                   <strong>Comprobante de devolución</strong>
-                  <ComprobanteDetalle url={comprobante} etiqueta="Comprobante de devolución" onAmpliar={setVisorSrc} />
+                  <ComprobanteDetalle url={comprobante} etiqueta="Comprobante de devolución" onAmpliar={setVisorComprobante} />
                 </div>
               )}
             </section>
@@ -2166,7 +2171,7 @@ export function VentasScreen({
                         {(comprobante.fecha || comprobante.hora) && " · " + formatearFechaHora(comprobante.fecha, comprobante.hora)}
                       </p>
                     )}
-                    <ComprobanteDetalle url={comprobante.url} etiqueta={comprobantes.length > 1 ? etiqueta : undefined} onAmpliar={setVisorSrc} />
+                    <ComprobanteDetalle url={comprobante.url} etiqueta={comprobantes.length > 1 ? etiqueta : undefined} onAmpliar={setVisorComprobante} />
                   </div>
                 );
               })}
@@ -2192,14 +2197,11 @@ export function VentasScreen({
                 const idCampo = `monto-pago-${pago.id_pago}`;
                 return (
                   <article key={pago.id_pago} className="pn-vdet__comprobante">
-                    {pago.comprobante && !esComprobantePdf(pago.comprobante) && (
-                      <ComprobanteDetalle url={pago.comprobante} onAmpliar={setVisorSrc} />
+                    {pago.comprobante && (
+                      <ComprobanteDetalle url={pago.comprobante} onAmpliar={setVisorComprobante} />
                     )}
                     <div className="pn-vdet__datos-pago">
                       <p><strong>{formatearFechaHora(pago.fecha)}</strong></p>
-                      {pago.comprobante && esComprobantePdf(pago.comprobante) && (
-                        <div><ComprobanteDetalle url={pago.comprobante} onAmpliar={setVisorSrc} /></div>
-                      )}
                       <p>Dijo que pagó: <strong>{pago.monto_declarado == null ? "no dijo cuánto" : fmtPago(pago.monto_declarado)}</strong></p>
                       <p>Tú confirmaste: <strong>{pago.monto_confirmado == null ? "todavía nada" : fmtPago(pago.monto_confirmado)}</strong></p>
                       {revisarPago && canEdit && pago.monto_confirmado == null && pago.estado !== "Rechazado" && (
@@ -2683,12 +2685,14 @@ export function VentasScreen({
       </AnimatePresence>
 
       {/* Visor ampliado del comprobante (clic en la miniatura del detalle). */}
-      {visorSrc && (
-        <VentanaAccesible rol="presentation" onCerrar={() => setVisorSrc(null)}>
+      {visorComprobante && (
+        <VentanaAccesible rol="presentation" onCerrar={() => setVisorComprobante(null)}>
           <VisorImagen
-            src={visorSrc}
+            src={visorComprobante.src ?? null}
+            blob={visorComprobante.blob}
             alt="Comprobante de pago"
-            onClose={() => setVisorSrc(null)}
+            mimeType={visorComprobante.mimeType}
+            onClose={() => setVisorComprobante(null)}
           />
         </VentanaAccesible>
       )}
