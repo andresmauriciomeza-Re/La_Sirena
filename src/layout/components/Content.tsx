@@ -5,7 +5,7 @@ import type { CategoriaProducto } from "@/features/product-categories/utils/prod
 import type { Producto } from "@/features/products/utils/products";
 import { m, useReducedMotion, useScroll, useTransform } from "motion/react";
 import { useIsMobile } from "@/shared/components/ui/use-mobile";
-import { useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import pizzaHero from "@/assets/img/image-23.webp";
 import { ArrowRight, ShoppingCart, Star } from "lucide-react";
 import StatsMarquee from "@/layout/components/StatsMarquee";
@@ -40,6 +40,16 @@ export function Content({
   /** Abre el detalle guardando la pantalla de origen. */
   onOpenDetail: (p: Product) => void;
 }) {
+  useLayoutEffect(() => {
+    const preload = document.createElement("link");
+    preload.rel = "preload";
+    preload.as = "image";
+    preload.href = pizzaHero;
+    preload.setAttribute("fetchpriority", "high");
+    document.head.appendChild(preload);
+    return () => preload.remove();
+  }, []);
+
   const { idioma, t, tf } = useIdioma();
   const reduceMotion = useReducedMotion();
   const isMobile = useIsMobile();
